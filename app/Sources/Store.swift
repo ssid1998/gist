@@ -114,9 +114,17 @@ final class GistStore: ObservableObject {
         do {
             let library = try MeetingLibrary(folder: config.home.appendingPathComponent("library"))
             self.library = library
-            agent = NotesAgent(folder: config.home.appendingPathComponent("cloud-notes"), agent: config.notesAgent,
-                               channel: channel ?? OpenBotClient(folder: config.openbot), library: library,
-                               spellings: { [dictionary = config.dictionary] in (try? WordList.load(dictionary)) ?? [] }, now: now)
+            if let issue = config.notesAgentIssue {
+                problem = issue
+                agent = nil
+            } else if config.notesAgent.id.isEmpty {
+                problem = "Notes are off: no OpenBot notes agent is configured. Run install.sh again and give the agent id."
+                agent = nil
+            } else {
+                agent = NotesAgent(folder: config.home.appendingPathComponent("cloud-notes"), agent: config.notesAgent,
+                                   channel: channel ?? OpenBotClient(folder: config.openbot), library: library,
+                                   spellings: { [dictionary = config.dictionary] in (try? WordList.load(dictionary)) ?? [] }, now: now)
+            }
         } catch { problem = error.localizedDescription }
         loadWords()
         reload()

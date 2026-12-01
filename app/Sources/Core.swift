@@ -11,6 +11,7 @@ struct AppConfig {
     var sttApex: URL
     var openbot: URL            // folder where OpenBot keeps the address and token of its local scripts API
     var notesAgent: CloudAgent  // the one OpenBot agent that writes notes
+    var notesAgentIssue: String? = nil  // set when the agent is missing or misconfigured
     var web: URL
     var dictionary: URL { home.appendingPathComponent("dictionary.json") }
     var guide: URL
@@ -45,7 +46,44 @@ struct AppConfig {
         if let value = env["VEXA_MENU_WEB"], let url = URL(string: value) { config.web = url }
         if let value = env["VEXA_MENU_DOCKER"] { config.docker = value }
         #endif
+        AppConfig.resolveNotesAgent(&config)
         return config
+    }
+    /// Applies the install-time notes agent choice. An absent file leaves the built-in
+    /// default untouched; an empty or unreadable file disables notes with a readable reason.
+    static func resolveNotesAgent(_ config: inout AppConfig, environment: [String: String] = ProcessInfo.processInfo.environment) {
+        let env = environment
+        config.notesAgentIssue = nil
+        // An absent file keeps today's behaviour; a present but empty/broken file disables
+        // notes with a readable reason instead of failing later with a 404.
+        if let id = env["VEXA_NOTES_AGENT"] {
+            let name = env["VEXA_NOTES_AGENT_NAME"] ?? id
+            if id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                config.notesAgent = CloudAgent(id: "", name: "")
+                config.notesAgentIssue = "Notes are off: no OpenBot notes agent is configured. Run install.sh again and give the agent id."
+            } else {
+                config.notesAgent = CloudAgent(id: id, name: name)
+            }
+        } else {
+            let file = config.home.appendingPathComponent("notes-agent")
+            if FileManager.default.fileExists(atPath: file.path) {
+                do {
+                    let data = try Data(contentsOf: file)
+                    let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+                    let id = (object?["id"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let name = (object?["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if id.isEmpty {
+                        config.notesAgent = CloudAgent(id: "", name: "")
+                        config.notesAgentIssue = "Notes are off: the notes agent file has no agent id. Run install.sh again and give the agent id."
+                    } else {
+                        config.notesAgent = CloudAgent(id: id, name: name.isEmpty ? id : name)
+                    }
+                } catch {
+                    config.notesAgent = CloudAgent(id: "", name: "")
+                    config.notesAgentIssue = "The notes agent file could not be read, so notes are off. Run install.sh again. \(error.localizedDescription)"
+                }
+            }
+        }
     }
 }
 

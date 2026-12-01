@@ -29,6 +29,26 @@ struct Tests {
                                guide: home, docker: home.appendingPathComponent("docker").path)
         let client = VexaClient(config: config)
 
+        print("notes agent setting")
+        var notes = config
+        notes.notesAgent = CloudAgent(id: "agent-built-in", name: "gist")
+        let notesFile = home.appendingPathComponent("notes-agent")
+        try? FileManager.default.removeItem(at: notesFile)
+        AppConfig.resolveNotesAgent(&notes, environment: [:])
+        check("no file keeps the built-in agent", notes.notesAgent.id == "agent-built-in" && notes.notesAgentIssue == nil)
+        try? Data("{\"id\":\"agent-new\",\"name\":\"gist\"}".utf8).write(to: notesFile)
+        AppConfig.resolveNotesAgent(&notes, environment: [:])
+        check("the file selects the agent", notes.notesAgent.id == "agent-new" && notes.notesAgentIssue == nil)
+        try? Data("{\"id\":\"\",\"name\":\"gist\"}".utf8).write(to: notesFile)
+        AppConfig.resolveNotesAgent(&notes, environment: [:])
+        check("an empty id disables notes with a reason", notes.notesAgent.id.isEmpty && (notes.notesAgentIssue?.contains("no agent id") ?? false))
+        try? Data("not json".utf8).write(to: notesFile)
+        AppConfig.resolveNotesAgent(&notes, environment: [:])
+        check("an unreadable file disables notes with a reason", notes.notesAgent.id.isEmpty && notes.notesAgentIssue != nil)
+        try? FileManager.default.removeItem(at: notesFile)
+        AppConfig.resolveNotesAgent(&notes, environment: ["VEXA_NOTES_AGENT": "agent-env"])
+        check("the environment override wins", notes.notesAgent.id == "agent-env")
+
         print("meeting links")
         for link in ["https://meet.google.com/abc-defg-hij", "meet.google.com/abc-defg-hij",
                      "https://teams.microsoft.com/l/meetup-join/19%3ameeting_x%40thread.v2/0?context=%7b%7d",

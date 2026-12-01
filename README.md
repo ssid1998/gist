@@ -56,7 +56,7 @@ cd ~/gist
 ./install.sh
 ```
 
-**Requirements:** Apple silicon, macOS 14+, Docker Desktop (open it once and accept its agreement) and Python 3.12 (`brew install python@3.12`). Expect 30–45 minutes; the first image pull alone is 2.4 GB.
+**Requirements:** Apple silicon, macOS 14+, Docker Desktop (open it once and accept its agreement) and Python 3.12 or newer (`brew install python@3.12`). Expect 30–45 minutes; the first image pull alone is 2.4 GB.
 
 ### What it asks
 

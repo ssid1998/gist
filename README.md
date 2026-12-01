@@ -25,17 +25,11 @@ Teams · Google Meet · Zoom · Jitsi</p>
 
 ## How it works
 
-```mermaid
-flowchart LR
-  app["gist menu-bar app<br/>(SwiftUI)"] -->|join / leave| gw["Vexa Lite<br/>gateway :8056"]
-  gw --> bot["Bot runtime<br/>(Chromium in Docker)"]
-  bot <-->|audio, no video| call["Teams · Meet · Zoom · Jitsi"]
-  bot -->|PCM audio| stt["Local speech-to-text<br/>Vaani · Apex · Whisper"]
-  stt --> db[("Postgres")]
-  app <-->|meetings, notes| db
-```
+<p align="center">
+  <img src="assets/architecture.png" width="880" alt="gist app talks to the gist gateway, which runs a bot in Docker that joins the call with audio only; audio is transcribed locally and stored with the notes in Postgres">
+</p>
 
-The Mac app owns the interface and the notes; the Docker stack owns the join, the browser and the audio pipeline. Neither leaves your machine.
+The Mac app owns the interface and the notes; the Docker stack owns the join, the browser and the audio pipeline. Audio is transcribed on the Mac and never leaves it — only the transcript text goes to your notes agent, if you connect one.
 
 ## Layout
 

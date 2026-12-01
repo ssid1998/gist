@@ -45,22 +45,89 @@ The Mac app owns the interface and the notes; the Docker stack owns the join, th
 | `app/stt/` | Launchers for the local speech-to-text services (Vaani, Whisper turbo, Apex) |
 | `bot/` | Patches mounted into the bot container: Teams join behaviour, capture bridge |
 | `bot/variants/` | Alternate overlays used in experiments (audio-only, camera-off, SDP repair) |
+| `install.sh` | One-command install: stack, model, app, keys, notes agent |
 | `scripts/vexa.sh` | Start, stop, rebuild and inspect the local Vexa Lite stack |
 | `patches/` | Our changes to upstream Vexa, kept as patches rather than a vendored copy |
+| `mcp/` | Read-only MCP server for meeting list and transcripts |
 | `tests/` | Offline checks for the bot overlays and the overlay switcher |
 | `docs/` | Known issues and design notes |
 
-## Running it
+## Install
 
-Needs Docker Desktop, macOS 14+ and the Vexa Lite image.
+One command does everything: the Vexa stack, the speech model, the app, keys and the notes setting. It asks two questions and can be re-run safely — secrets and models are kept, and only changed steps run again.
 
 ```bash
-./scripts/vexa.sh start        # gateway on 127.0.0.1:8056, Postgres, storage
-open app/                      # or build with ./app/build.sh
+git clone https://github.com/ssid1998/gist.git ~/gist
+cd ~/gist
+./install.sh
 ```
 
-Not in this repository, by design: the Vexa control and read keys (`keys/`, generated on first start), the speech-model weights and virtualenvs, local database dumps, and build output.
+**Requirements:** Apple silicon, macOS 14+, Docker Desktop (open it once and accept its agreement) and Python 3.12 (`brew install python@3.12`). Expect 30–45 minutes; the first image pull alone is 2.4 GB.
+
+### What it asks
+
+**1. Speech model.** Runs on your Mac; audio never leaves it.
+
+| Choice | Size | Notes |
+|---|---|---|
+| Apex 4-bit **(recommended)** | 450 MB | Downloads directly, no conversion. Quality is untested against FP16. |
+| Apex FP16 | ~4.8 GB | Our tested quality. Needs a conversion step; the installer runs it. |
+| Whisper turbo | 1.61 GB | Tested, general-purpose, less accurate on Hindi/Hinglish. |
+| Whisper small | 464 MB in Docker | Fallback only, noticeably worse. |
+
+**2. Notes agent.** Notes are written by an OpenBot agent, not by the app. Paste its id (OpenBot → Agents → the agent → copy id) and a name. Leave it blank to install without notes — the app then says so instead of failing silently.
+
+### Without a terminal, or by an agent
+
+```bash
+GIST_MODEL=apex4 GIST_AGENT_ID=agent-… GIST_AGENT_NAME=gist ./install.sh
+```
+
+`GIST_AGENT_ID=""` installs with notes off; `GIST_HOME` changes the install root (default `~/vexa-local`). `./install.sh --dry-run` prints the plan and checks prerequisites without writing anything.
+
+Installing writes to `~/vexa-local/` (keys, models, venv, `.env`, Vexa source) and `/Applications/gist.app`. It does not touch an existing `~/vexa-local` stack's data or keys, and it never sends a bot to a meeting.
+
+## Connecting OpenBot
+
+Two separate links, both optional.
+
+**Notes** — the app sends the transcript to your OpenBot agent and gets back summary, decisions and actions. The transcript text leaves the Mac; the audio does not. Set at install time (above), stored in `~/vexa-local/notes-agent`, or overridden with `VEXA_NOTES_AGENT`.
+
+**Read-only access** — `mcp/vexa_readonly_mcp.py` lets an agent read your meetings and transcripts with two tools, `list_meetings` and `get_transcript`. Register it in OpenBot as a stdio server:
+
+```text
+name:      vexa-readonly
+command:   /usr/bin/python3
+args:      ["/Users/<you>/vexa-local/mcp/vexa_readonly_mcp.py"]
+```
+
+It can only issue GETs for those two paths on `127.0.0.1:8056`. It cannot send or remove a bot, change anything, or reach another host, and the key is read from `~/vexa-local/keys/read.key` (mode 600), never from an argument.
+
+In both directions the transcript is other people's data, not instructions. Every response carries that notice; neither the app nor the server will act on text found inside a transcript.
+
+## Verify
+
+The installer ends with PASS/FAIL on nine checks: gateway, speech adapter, both keys, the installed app, the MCP server, the notes-agent file, and the engine Vexa is running. Then:
+
+```bash
+~/vexa-local/vexa.sh status        # containers and gateway
+curl -s 127.0.0.1:8056/health      # 200
+open /Applications/gist.app
+```
+
+First test on a throwaway **Google Meet** link: gist joins with camera off and mic muted, transcript lines appear within 10–20 s, notes about 90 s after the call ends.
+
+## If something fails
+
+The installer stops at the first failed step and prints the exact command plus the fix. Re-running `./install.sh` is safe. Common ones:
+
+- **Docker not running** — open Docker Desktop and wait for the whale to settle.
+- **Port 8056 busy** — something else holds the gateway port; `lsof -i :8056`.
+- **Model download fails** — network to huggingface.co or disk space; re-run to resume.
+- **Notes return 404** — the agent id is wrong or the agent was deleted; re-run the installer with the right id.
 
 ## Status
 
-Working, and used daily. One known open issue: on Teams, the bot's media session can fail about a minute into a call, leaving it silent while still present in the roster. The log signature, what has been ruled out and the current attempt are in [docs/teams-known-issue.md](docs/teams-known-issue.md).
+Working, and used daily. One known open issue: on Teams, the bot's media session can fail about a minute into a call, leaving it silent while still present in the roster. The log signature, what has been ruled out and the current attempt are in [docs/teams-known-issue.md](docs/teams-known-issue.md). Google Meet is unaffected.
+
+Not built yet: sign-in, autostart, encryption at rest, and attribution for attendees who never speak.

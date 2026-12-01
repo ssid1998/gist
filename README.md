@@ -64,31 +64,3 @@ Not in this repository, by design: the Vexa control and read keys (`keys/`, gene
 ## Status
 
 Working, and used daily. One known open issue: on Teams, the bot's media session can fail about a minute into a call, leaving it silent while still present in the roster. The log signature, what has been ruled out and the current attempt are in [docs/teams-known-issue.md](docs/teams-known-issue.md).
-
-## Brand
-
-The mark is the lowercase **g** from the wordmark, in warm grey on charcoal, with one yellow dot. It never rotates, glows or animates; the yellow is the only accent anywhere in the product.
-
-<p align="center">
-  <img src="assets/icon-on-dark.png" width="180" alt="gist icon on charcoal">
-  &nbsp;&nbsp;&nbsp;
-  <img src="assets/icon-on-light.png" width="180" alt="gist icon on white">
-  <br>
-  <sub>The same mark on both grounds. No outline, glow or gradient is ever added.</sub>
-</p>
-
-| Colour | Hex | Where |
-|---|---|---|
-| gist yellow | `#FEDF1F` | the dot in the icon, accent and meeting outline in dark mode |
-| amber | `#E0AC00` | the same accent in light mode, where pure yellow is too faint |
-| charcoal | `#1E1E1E` | dark window background, and the icon's own background |
-| slate | `#262626` | dark sidebar |
-| bone | `#DADADA` | dark-mode text |
-| paper | `#FFFFFF` | light window background |
-| ink | `#222222` | light-mode text and the accent's label colour |
-
-Type: **Google Sans** for headings (SIL Open Font License, carried inside the app), the macOS system font for everything else. Icons and spacing follow a 4 pt grid; corner radii are 4, 8 and 10 pt.
-
-<p align="center">
-  <img src="assets/notes-light.png" width="820" alt="gist in light mode">
-</p>

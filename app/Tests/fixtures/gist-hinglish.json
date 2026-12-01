@@ -1,0 +1,121 @@
+{
+ "id": 104,
+ "platform": "teams",
+ "native_meeting_id": "389900000000001",
+ "start_time": "2026-11-30T14:05:00",
+ "end_time": "2026-11-30T14:17:30",
+ "segments": [
+  {
+   "segment_id": "h1",
+   "start": 9,
+   "end": 17,
+   "speaker": "Ravi Sharma",
+   "text": "चलिए शुरू करते हैं। आज client demo की तैयारी पर बात करनी है।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h2",
+   "start": 18,
+   "end": 26,
+   "speaker": "Anita Verma",
+   "text": "Demo कब रखना है? Client ने next week पूछा था।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h3",
+   "start": 27,
+   "end": 35,
+   "speaker": "Ravi Sharma",
+   "text": "तय रहा, demo शुक्रवार को होगा।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h4",
+   "start": 36,
+   "end": 44,
+   "speaker": "Anita Verma",
+   "text": "ठीक है। Test report अभी बाकी है।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h5",
+   "start": 45,
+   "end": 53,
+   "speaker": "Ravi Sharma",
+   "text": "मैं test report कल शाम तक भेज दूँगा।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h6",
+   "start": 54,
+   "end": 62,
+   "speaker": "Kabir Khan",
+   "text": "क्या हमें demo में नया payment feature दिखाना चाहिए? Gateway अभी staging पर है।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h7",
+   "start": 63,
+   "end": 71,
+   "speaker": "Ravi Sharma",
+   "text": "नहीं, payment feature इस demo में नहीं दिखाएँगे।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h8",
+   "start": 72,
+   "end": 80,
+   "speaker": "Anita Verma",
+   "text": "मैं सोमवार को client को call करके agenda पक्का करूँगी।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h9",
+   "start": 81,
+   "end": 89,
+   "speaker": "Kabir Khan",
+   "text": "Login screen पर Hindi font कभी कभी टूट जाता है, उसे demo से पहले ठीक करना होगा।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h10",
+   "start": 90,
+   "end": 98,
+   "speaker": "Ravi Sharma",
+   "text": "कबीर, वो आप देख लो।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h11",
+   "start": 99,
+   "end": 107,
+   "speaker": "Kabir Khan",
+   "text": "हाँ, मैं Wednesday तक font वाला bug fix कर दूँगा।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h12",
+   "start": 108,
+   "end": 116,
+   "speaker": "Anita Verma",
+   "text": "और demo का server कौन सा रहेगा? अभी decide नहीं हुआ।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h13",
+   "start": 117,
+   "end": 125,
+   "speaker": "Ravi Sharma",
+   "text": "वो अगली बार तय करते हैं, पहले cost पता करनी होगी।",
+   "language": "hi"
+  },
+  {
+   "segment_id": "h14",
+   "start": 126,
+   "end": 134,
+   "speaker": "Anita Verma",
+   "text": "ठीक है, thanks सबको।",
+   "language": "hi"
+  }
+ ]
+}

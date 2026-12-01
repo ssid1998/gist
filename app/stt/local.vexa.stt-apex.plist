@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HF_HUB_OFFLINE</key>
+		<string>1</string>
+		<key>STT_MODEL_NAME</key>
+		<string>whisper-hindi2hinglish-apex</string>
+	</dict>
+	<key>KeepAlive</key>
+	<true/>
+	<key>Label</key>
+	<string>local.vexa.stt-apex</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/sandbox-exec</string>
+		<string>-f</string>
+		<string>/Users/sid/vexa-local/stt/no-network.sb</string>
+		<string>/Users/sid/vexa-local/stt/.venv/bin/python</string>
+		<string>-I</string>
+		<string>-B</string>
+		<string>/Users/sid/vexa-local/stt/turbo_server.py</string>
+		<string>--model</string>
+		<string>/Users/sid/vexa-local/stt-models/whisper-hindi2hinglish-apex-mlx</string>
+		<string>--token-file</string>
+		<string>/Users/sid/vexa-local/stt/token</string>
+		<string>--port</string>
+		<string>8097</string>
+		<string>--dictionary</string>
+		<string>/Users/sid/vexa-local/dictionary.json</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/sid/vexa-local/stt/apex.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/sid/vexa-local/stt/apex.log</string>
+	<key>ThrottleInterval</key>
+	<integer>10</integer>
+	<key>WorkingDirectory</key>
+	<string>/Users/sid/vexa-local/stt</string>
+</dict>
+</plist>

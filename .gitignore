@@ -1,0 +1,35 @@
+# secrets and keys
+keys/
+*.key
+stt/token
+.env
+.env.*
+
+# models and virtualenvs
+*.venv/
+.venv/
+**/node_modules/
+stt/models/
+*.bin
+*.onnx
+*.safetensors
+
+# build output
+app/build/
+*.app/
+DerivedData/
+*.o
+*.dylib
+
+# local data
+backups/
+library/
+cloud-notes/
+*.db
+*.db-wal
+*.db-shm
+*.dump
+*.log
+
+# macOS
+.DS_Store

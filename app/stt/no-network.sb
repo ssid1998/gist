@@ -1,0 +1,7 @@
+; macOS sandbox profile for the speech adapter: it may accept connections on this Mac,
+; but cannot open any outgoing network connection (so audio cannot be sent anywhere).
+(version 1)
+(allow default)
+(deny network*)
+(allow network-bind (local ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))

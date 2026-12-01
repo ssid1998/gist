@@ -1,0 +1,136 @@
+{
+ "id": 102,
+ "platform": "google_meet",
+ "native_meeting_id": "synthetic-de-budget",
+ "start_time": "2026-11-21T09:00:00Z",
+ "status": "completed",
+ "segments": [
+  {
+   "segment_id": "m102-1",
+   "start": 0.0,
+   "end": 4.8,
+   "speaker": "Jonas Weber",
+   "language": "de",
+   "text": "Guten Morgen. Heute geht es um das Budget für die neue Website.",
+   "absolute_start_time": "2026-11-21T09:00:00Z"
+  },
+  {
+   "segment_id": "m102-2",
+   "start": 5.4,
+   "end": 8.6,
+   "speaker": "Sofia Klein",
+   "language": "de",
+   "text": "Die Agentur schätzt die Kosten auf zwölftausend Euro.",
+   "absolute_start_time": "2026-11-21T09:00:05.400000Z"
+  },
+  {
+   "segment_id": "m102-3",
+   "start": 9.2,
+   "end": 13.6,
+   "speaker": "Jonas Weber",
+   "language": "de",
+   "text": "Ich habe das geprüft. Wir genehmigen das Budget von zwölftausend Euro.",
+   "absolute_start_time": "2026-11-21T09:00:09.200000Z"
+  },
+  {
+   "segment_id": "m102-4",
+   "start": 14.2,
+   "end": 17.4,
+   "speaker": "Sofia Klein",
+   "language": "de",
+   "text": "Gut. Den Vertrag muss noch jemand rechtlich prüfen.",
+   "absolute_start_time": "2026-11-21T09:00:14.200000Z"
+  },
+  {
+   "segment_id": "m102-5",
+   "start": 18.0,
+   "end": 22.0,
+   "speaker": "Jonas Weber",
+   "language": "de",
+   "text": "Sofia, kannst du den Vertrag bis zum fünfzehnten Dezember prüfen?",
+   "absolute_start_time": "2026-11-21T09:00:18Z"
+  },
+  {
+   "segment_id": "m102-6",
+   "start": 22.6,
+   "end": 26.2,
+   "speaker": "Sofia Klein",
+   "language": "de",
+   "text": "Ja, ich prüfe den Vertrag bis zum fünfzehnten Dezember.",
+   "absolute_start_time": "2026-11-21T09:00:22.600000Z"
+  },
+  {
+   "segment_id": "m102-7",
+   "start": 26.8,
+   "end": 29.6,
+   "speaker": "Emre Yildiz",
+   "language": "de",
+   "text": "Sollen wir auch einen neuen Newsletter starten?",
+   "absolute_start_time": "2026-11-21T09:00:26.800000Z"
+  },
+  {
+   "segment_id": "m102-8",
+   "start": 30.2,
+   "end": 33.4,
+   "speaker": "Jonas Weber",
+   "language": "de",
+   "text": "Nein, den Newsletter starten wir dieses Jahr nicht.",
+   "absolute_start_time": "2026-11-21T09:00:30.200000Z"
+  },
+  {
+   "segment_id": "m102-9",
+   "start": 34.0,
+   "end": 37.6,
+   "speaker": "Emre Yildiz",
+   "language": "de",
+   "text": "In Ordnung. Wer schickt der Agentur das Angebot zurück?",
+   "absolute_start_time": "2026-11-21T09:00:34Z"
+  },
+  {
+   "segment_id": "m102-10",
+   "start": 38.2,
+   "end": 42.2,
+   "speaker": "Jonas Weber",
+   "language": "de",
+   "text": "Ich schicke das unterschriebene Angebot bis Montag an die Agentur.",
+   "absolute_start_time": "2026-11-21T09:00:38.200000Z"
+  },
+  {
+   "segment_id": "m102-11",
+   "start": 42.8,
+   "end": 46.0,
+   "speaker": "Sofia Klein",
+   "language": "de",
+   "text": "Offen ist noch, welcher Anbieter das Hosting übernimmt.",
+   "absolute_start_time": "2026-11-21T09:00:42.800000Z"
+  },
+  {
+   "segment_id": "m102-12",
+   "start": 46.6,
+   "end": 49.4,
+   "speaker": "Jonas Weber",
+   "language": "de",
+   "text": "Richtig, das Hosting ist noch nicht entschieden.",
+   "absolute_start_time": "2026-11-21T09:00:46.600000Z"
+  },
+  {
+   "segment_id": "m102-13",
+   "start": 50.0,
+   "end": 53.6,
+   "speaker": "Emre Yildiz",
+   "language": "de",
+   "text": "Ich sammle bis Donnerstag drei Angebote für das Hosting.",
+   "absolute_start_time": "2026-11-21T09:00:50Z"
+  },
+  {
+   "segment_id": "m102-14",
+   "start": 54.2,
+   "end": 56.2,
+   "speaker": "Jonas Weber",
+   "language": "de",
+   "text": "Danke, bis nächste Woche.",
+   "absolute_start_time": "2026-11-21T09:00:54.200000Z"
+  }
+ ],
+ "end_time": "2026-11-21T09:06:00+00:00"
+}

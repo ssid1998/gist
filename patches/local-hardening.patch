@@ -1,0 +1,74 @@
+diff --git a/deploy/lite/Makefile b/deploy/lite/Makefile
+index db1b3c2..1551890 100644
+--- a/deploy/lite/Makefile
++++ b/deploy/lite/Makefile
+@@ -68,6 +68,12 @@ WHISPER_CONTAINER ?= vexa-lite-whisper
+ WHISPER_IMAGE    ?= fedirz/faster-whisper-server:latest-cpu
+ WHISPER_MODEL    ?= Systran/faster-whisper-tiny.en
+ HOST_STT_PORT    ?= 8083
++# --- local hardening (this Mac): ports bind 127.0.0.1, model cache persists, web UI only with UI=1 ---
++STT_CACHE_VOLUME ?= vexa-lite-hfcache
++STT_EXTRA_ARGS   ?=
++# start the installed server directly: the image's default `uv run` downloads build tools at every start
++STT_CMD          ?= /root/faster-whisper-server/.venv/bin/uvicorn --factory faster_whisper_server.main:create_app
++UI               ?=
+ 
+ define set_tag
+ 	@echo "Setting '$(1)' → $(2)..."
+@@ -179,13 +185,6 @@ up: preflight storage-up
+ 	TX_TOKEN=$$(envv TRANSCRIPTION_SERVICE_TOKEN); \
+ 	IMAGE_TAG=$$(envv IMAGE_TAG); IMAGE_TAG=$${IMAGE_TAG:-v012}; \
+ 	IMG=$$(docker image inspect $(LOCAL_TAG) >/dev/null 2>&1 && echo $(LOCAL_TAG) || echo $(DOCKERHUB_USER)/$(IMAGE_NAME):$$IMAGE_TAG); \
+-	CLAUDE_CREDS="$$HOME/.claude/.credentials.json"; \
+-	if [ -f "$$CLAUDE_CREDS" ]; then \
+-		echo "  Detected Claude subscription credentials — mounting into container"; \
+-		CLAUDE_MOUNT="-v $$CLAUDE_CREDS:/var/lib/vexa/host-claude-credentials:ro -e HOST_CLAUDE_CREDENTIALS=/var/lib/vexa/host-claude-credentials"; \
+-	else \
+-		CLAUDE_MOUNT=""; \
+-	fi; \
+ 	echo "Starting PostgreSQL ($(PG_CONTAINER))..."; \
+ 	if ! docker ps -q -f name=$(PG_CONTAINER) | grep -q .; then \
+ 		docker rm -f $(PG_CONTAINER) 2>/dev/null || true; \
+@@ -202,19 +201,20 @@ up: preflight storage-up
+ 			docker rm -f $(WHISPER_CONTAINER) 2>/dev/null || true; \
+ 			docker run -d --name $(WHISPER_CONTAINER) --network $(NETWORK) --restart unless-stopped \
+ 				-e WHISPER__MODEL=$(WHISPER_MODEL) -e WHISPER__INFERENCE_DEVICE=cpu -e WHISPER__TTL=-1 \
+-				-p $(HOST_STT_PORT):8000 \
+-				$(WHISPER_IMAGE) > /dev/null; \
++				-p 127.0.0.1:$(HOST_STT_PORT):8000 \
++				-v $(STT_CACHE_VOLUME):/root/.cache/huggingface $(STT_EXTRA_ARGS) \
++				$(WHISPER_IMAGE) $(STT_CMD) > /dev/null; \
+ 		fi; \
+ 		echo "  Waiting for the STT model to load (up to 3 min)..."; \
+ 		for i in $$(seq 1 36); do curl -sf -o /dev/null http://localhost:$(HOST_STT_PORT)/health 2>/dev/null && break; sleep 5; done; \
+-		TX_URL=http://$(WHISPER_CONTAINER):8000; TX_TOKEN=; \
++		TX_URL=http://$(WHISPER_CONTAINER):8000; TX_TOKEN=local-no-auth; \
+ 		echo "  ✓ local STT ready — routing transcription to $$TX_URL (model $(WHISPER_MODEL))"; \
+ 	fi; \
+ 	echo "Starting Vexa Lite ($$IMG)..."; \
+ 	docker rm -f $(APP_CONTAINER) 2>/dev/null || true; \
+ 	docker run -d --name $(APP_CONTAINER) --shm-size=2g --network $(NETWORK) --restart unless-stopped \
+ 		--env-file $(ENV_FILE) \
+-		-p $(HOST_GATEWAY_PORT):8056 -p $(HOST_TERMINAL_PORT):3001 -p $(HOST_AGENT_PORT):8100 \
++		-p 127.0.0.1:$(HOST_GATEWAY_PORT):8056 $(if $(UI),-p 127.0.0.1:$(HOST_TERMINAL_PORT):3001) \
+ 		-e DB_HOST=$(PG_CONTAINER) -e DB_PORT=5432 -e DB_NAME=vexa -e DB_USER=postgres -e DB_PASSWORD=postgres \
+ 		-e ADMIN_API_TOKEN="$$ADMIN_TK" -e ADMIN_TOKEN="$$ADMIN_TK" \
+ 		-e TRANSCRIPTION_SERVICE_URL="$$TX_URL" -e TRANSCRIPTION_SERVICE_TOKEN="$$TX_TOKEN" \
+@@ -222,7 +222,7 @@ up: preflight storage-up
+ 		-e MINIO_SECRET_KEY="$(MINIO_SECRET_KEY)" -e MINIO_BUCKET=$(MINIO_BUCKET) -e MINIO_SECURE=false \
+ 		-e VEXA_PUBLIC_API_URL=http://localhost:$(HOST_GATEWAY_PORT) \
+ 		-e TERMINAL_PUBLIC_URL=http://localhost:$(HOST_TERMINAL_PORT) \
+-		$$CLAUDE_MOUNT \
++		$(APP_EXTRA_ARGS) \
+ 		"$$IMG" > /dev/null; \
+ 	echo "  Waiting for the gateway (up to 3 min)..."; \
+ 	for i in $$(seq 1 36); do curl -sf -o /dev/null http://localhost:$(HOST_GATEWAY_PORT)/health 2>/dev/null && break; sleep 5; done; \
+@@ -248,7 +248,7 @@ init-db:
+ ## boot provision-key.sh restarts the dashboard and terminal once the self-host key is minted.
+ TEST_WAIT_SECONDS ?= 120
+ test:
+-	@FAIL=0; for ep in "$(HOST_GATEWAY_PORT):gateway" "$(HOST_AGENT_PORT):agent-api" "$(HOST_TERMINAL_PORT):terminal"; do \
++	@FAIL=0; for ep in "$(HOST_GATEWAY_PORT):gateway" $(if $(UI),"$(HOST_TERMINAL_PORT):terminal"); do \
+ 		PORT=$${ep%%:*}; NAME=$${ep##*:}; OK=0; WAITED=0; \
+ 		while :; do \
+ 			if curl -sf -o /dev/null http://localhost:$$PORT/ 2>/dev/null || curl -sf -o /dev/null http://localhost:$$PORT/health 2>/dev/null; then OK=1; break; fi; \

@@ -107,7 +107,7 @@ func agentTests(home: URL, base: String, config: AppConfig, log: String) async {
         queued = agent.consider(try library.meetings())
         check("never two for the same meeting", !queued && agent.jobs.count == 1)
 
-        channel.sendError = VexaError("OpenBot is not running.")
+        channel.sendError = GistError("OpenBot is not running.")
         await agent.tick()
         shown = agent.progress(for: try saved(first))
         check("OpenBot closed: waits and says why", agent.jobs[0].state == .queued && shown == .waiting("OpenBot is not running."))
@@ -192,7 +192,7 @@ func agentTests(home: URL, base: String, config: AppConfig, log: String) async {
         agent.retry(try saved(flaky))
         await agent.tick()
         check("a refusal is not retried", agent.jobs.last!.state == .failed && agent.jobs.last!.attempts == 1)
-        channel.sendError = VexaError("down")
+        channel.sendError = GistError("down")
         agent.retry(try saved(flaky))
         for _ in 0..<90 { await agent.tick(); clock.now += 601 }
         check("unreachable OpenBot is given up after 12 hours", agent.jobs.last!.state == .failed && agent.jobs.last!.attempts > 5)
@@ -240,7 +240,7 @@ func agentTests(home: URL, base: String, config: AppConfig, log: String) async {
         store.saveWords([DictionaryEntry(word: "Nghiem")])
         check("dictionary saved from the app", try WordList.load(local.dictionary).map(\.word) == ["Nghiem"])
         let pending = GistStore(config: local, channel: channel, now: { clock.now })
-        let pendingMeetings = try? await VexaClient(config: local).meetings()
+        let pendingMeetings = try? await GistClient(config: local).meetings()
         if let added = pendingMeetings?.first {
             pending.focus(live: added)
             await pending.sync(up: true)

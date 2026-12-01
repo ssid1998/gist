@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build gist.  ./build.sh          -> build/release/gist.app
 #             ./build.sh install  -> and copy it to /Applications
-#             ./build.sh test     -> build/test/gist Test.app (can be pointed at a pretend Vexa)
+#             ./build.sh test     -> build/test/gist Test.app (can be pointed at a pretend engine)
 set -euo pipefail
 cd "$(dirname "$0")"
 if [ "${1:-}" = test ]; then

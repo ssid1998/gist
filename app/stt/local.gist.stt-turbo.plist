@@ -12,34 +12,34 @@
 	<key>KeepAlive</key>
 	<true/>
 	<key>Label</key>
-	<string>local.vexa.stt-turbo</string>
+	<string>local.gist.stt-turbo</string>
 	<key>ProcessType</key>
 	<string>Interactive</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string>/usr/bin/sandbox-exec</string>
 		<string>-f</string>
-		<string>/Users/sid/vexa-local/stt/no-network.sb</string>
-		<string>/Users/sid/vexa-local/stt/.venv/bin/python</string>
+		<string>/Users/sid/gist-local/stt/no-network.sb</string>
+		<string>/Users/sid/gist-local/stt/.venv/bin/python</string>
 		<string>-I</string>
 		<string>-B</string>
-		<string>/Users/sid/vexa-local/stt/turbo_server.py</string>
+		<string>/Users/sid/gist-local/stt/turbo_server.py</string>
 		<string>--model</string>
 		<string>/Users/sid/.cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo/snapshots/a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb</string>
 		<string>--token-file</string>
-		<string>/Users/sid/vexa-local/stt/token</string>
+		<string>/Users/sid/gist-local/stt/token</string>
 		<string>--port</string>
 		<string>8084</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>StandardErrorPath</key>
-	<string>/Users/sid/vexa-local/stt/adapter.log</string>
+	<string>/Users/sid/gist-local/stt/adapter.log</string>
 	<key>StandardOutPath</key>
-	<string>/Users/sid/vexa-local/stt/adapter.log</string>
+	<string>/Users/sid/gist-local/stt/adapter.log</string>
 	<key>ThrottleInterval</key>
 	<integer>10</integer>
 	<key>WorkingDirectory</key>
-	<string>/Users/sid/vexa-local/stt</string>
+	<string>/Users/sid/gist-local/stt</string>
 </dict>
 </plist>

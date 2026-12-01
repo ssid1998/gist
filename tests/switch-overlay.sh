@@ -9,9 +9,9 @@
 #   CONFIRM=1 ./switch-overlay.sh current    # roll back to the installed gist overlay
 #
 # Refuses while any bot is active. The database and storage containers are kept;
-# only the vexa-lite container (and its read-only file mounts) changes.
+# only the gist-lite container (and its read-only file mounts) changes.
 set -euo pipefail
-HOME_DIR="${HOME_DIR:-/Users/sid/vexa-local}"
+HOME_DIR="${HOME_DIR:-/Users/sid/gist-local}"
 API="http://127.0.0.1:8056"
 READ_KEY="$(cat "$HOME_DIR/keys/read.key")"
 CURRENT_DIR="$HOME_DIR/kip-bot"
@@ -30,7 +30,7 @@ print(sum(m.get("status") in active for m in json.load(sys.stdin)["meetings"]))'
 }
 
 mounts() {
-  docker inspect vexa-lite --format '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' 2>/dev/null | sort
+  docker inspect gist-lite --format '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}' 2>/dev/null | sort
 }
 
 verify_files() { # dir: the variant is complete for this image (not yet mounted)
@@ -73,7 +73,7 @@ case "${1:-status}" in
     [ "${CONFIRM:-}" = 1 ] || die "set CONFIRM=1 to recreate the app with the stock files"
     [ "$(active_bots)" = 0 ] || die "a bot is in a meeting"
     [ -d "$STOCK_DIR" ] || die "missing $STOCK_DIR"
-    GIST_BOT_DIR="$STOCK_DIR" "$HOME_DIR/vexa.sh" recreate
+    GIST_BOT_DIR="$STOCK_DIR" "$HOME_DIR/gist.sh" recreate
     if grep -Eq '^/(kip/camera\.js|app/core/meetings/(modules|services)/)' < <(mounts); then
       die "an overlay is still mounted"
     fi
@@ -88,14 +88,14 @@ case "${1:-status}" in
       *) DIR="$CANDIDATE_DIR" ;;
     esac
     verify_files "$DIR"
-    GIST_BOT_DIR="$DIR" "$HOME_DIR/vexa.sh" recreate
+    GIST_BOT_DIR="$DIR" "$HOME_DIR/gist.sh" recreate
     verify_mounted "$DIR"
     echo "$1 overlay active (not a verified fix)"
     ;;
   current)
     [ "${CONFIRM:-}" = 1 ] || die "set CONFIRM=1 to recreate the app with the installed files"
     [ "$(active_bots)" = 0 ] || die "a bot is in a meeting"
-    "$HOME_DIR/vexa.sh" recreate
+    "$HOME_DIR/gist.sh" recreate
     grep -Eq '/app/core/meetings/(modules/remote-browser/dist/args.js|services/bot/dist/connection-monitor.candidate.js|services/bot/dist/sdp-extmap.candidate.js)' < <(mounts) && die "a test overlay is still mounted"
     echo "installed overlay restored"
     ;;

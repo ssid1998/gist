@@ -4,25 +4,25 @@
 #   ./install.sh              interactive: choose a model and an OpenBot notes agent
 #   ./install.sh --dry-run    print the plan and check prerequisites; change nothing
 #
-# Re-running is safe: secrets and keys are kept, models are reused, an applied Vexa
+# Re-running is safe: secrets and keys are kept, models are reused, an applied upstream
 # patch is recognised, and only changed requirements trigger a pip install.
 #
 # Environment overrides (for an agent installing without prompts):
 #   GIST_MODEL=apex4|apex16|turbo|small
 #   GIST_AGENT_ID=agent-…           empty string = notes off
 #   GIST_AGENT_NAME=gist
-#   GIST_HOME=/Users/me/vexa-local  (default: ~/vexa-local)
+#   GIST_HOME=/Users/me/gist-local  (default: ~/gist-local)
 set -Eeuo pipefail
 
 REPO="$(cd "$(dirname "$0")" && pwd)"
-HOME_DIR="${GIST_HOME:-$HOME/vexa-local}"
-VEXA_TAG="v0.12.28"
-PATCH="$REPO/patches/vexa-deploy-lite.patch"
+HOME_DIR="${GIST_HOME:-$HOME/gist-local}"
+UPSTREAM_TAG="v0.12.28"
+PATCH="$REPO/patches/deploy-lite.patch"
 if [ -n "${GIST_PYTHON:-}" ]; then
   PYTHON="$GIST_PYTHON"
 else
   PYTHON=""
-  for candidate in python3.12 python3.13; do
+  for candidate in python3.12 python3.13 python3.14; do
     if command -v "$candidate" >/dev/null 2>&1; then PYTHON="$candidate"; break; fi
   done
   PYTHON="${PYTHON:-python3.12}"
@@ -146,7 +146,7 @@ printf '  repo:      %s\n' "$REPO"
 printf '  install:   %s\n' "$HOME_DIR"
 printf '  model:     %s\n' "$MODEL_LABEL"
 printf '  notes:     %s\n' "$([ -n "$AGENT_ID" ] && printf '%s (%s)' "$AGENT_NAME" "$AGENT_ID" || echo 'off (no agent id)')"
-printf '  Vexa:      %s\n' "$VEXA_TAG"
+printf '  upstream:  Vexa Lite %s\n' "$UPSTREAM_TAG"
 
 if [ "$DRY_RUN" = 1 ]; then
   step "Checking prerequisites (read-only dry run)"
@@ -161,8 +161,8 @@ if [ "$DRY_RUN" = 1 ]; then
   HINT="Install Python 3.12 (brew install python@3.12, or python.org)."
   "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3,12) else 1)' || { echo "$PYTHON is missing or older than 3.12." >&2; exit 1; }
   say "$("$PYTHON" --version)"
-  say "Plan: copy vexa.sh, clone Vexa $VEXA_TAG, apply the patch, build the venv,"
-  say "      write .env and keys, download $MODEL_LABEL, start Vexa, build the app, verify."
+  say "Plan: copy gist.sh, clone upstream Vexa $UPSTREAM_TAG, apply the patch, build the venv,"
+  say "      write .env and keys, download $MODEL_LABEL, start gist, build the app, verify."
   say "No files were written and Docker was not changed."
   exit 0
 fi
@@ -196,31 +196,31 @@ step_done
 step "Install layout in $HOME_DIR"
 mkdir -p "$HOME_DIR"
 chmod 700 "$HOME_DIR"
-install -m 700 "$REPO/scripts/vexa.sh" "$HOME_DIR/vexa.sh"
-say "$HOME_DIR/vexa.sh"
+install -m 700 "$REPO/scripts/gist.sh" "$HOME_DIR/gist.sh"
+say "$HOME_DIR/gist.sh"
 mkdir -p "$HOME_DIR/mcp"
-install -m 600 "$REPO/mcp/vexa_readonly_mcp.py" "$HOME_DIR/mcp/vexa_readonly_mcp.py"
-say "$HOME_DIR/mcp/vexa_readonly_mcp.py"
+install -m 600 "$REPO/mcp/gist_readonly_mcp.py" "$HOME_DIR/mcp/gist_readonly_mcp.py"
+say "$HOME_DIR/mcp/gist_readonly_mcp.py"
 step_done
 
 # ----------------------------------------------------------------------------- Vexa
-step "Upstream Vexa $VEXA_TAG"
+step "Upstream Vexa $UPSTREAM_TAG"
 if [ ! -d "$HOME_DIR/vexa/.git" ]; then
   HINT="Check network access and that github.com is reachable, then re-run."
-  git clone --depth 1 --branch "$VEXA_TAG" https://github.com/Vexa-ai/vexa.git "$HOME_DIR/vexa"
+  git clone --depth 1 --branch "$UPSTREAM_TAG" https://github.com/Vexa-ai/vexa.git "$HOME_DIR/vexa"
 else
   say "using the existing clone"
 fi
-HINT="The existing $HOME_DIR/vexa is not $VEXA_TAG. Move it aside, then re-run."
+HINT="The existing $HOME_DIR/vexa is not $UPSTREAM_TAG. Move it aside, then re-run."
 tag=$(git -C "$HOME_DIR/vexa" describe --tags --exact-match 2>/dev/null || true)
-[ "$tag" = "$VEXA_TAG" ] || { echo "$HOME_DIR/vexa is at '${tag:-an unknown commit}', expected $VEXA_TAG." >&2; false; }
+[ "$tag" = "$UPSTREAM_TAG" ] || { echo "$HOME_DIR/vexa is at '${tag:-an unknown commit}', expected $UPSTREAM_TAG." >&2; false; }
 if git -C "$HOME_DIR/vexa" apply --reverse --check "$PATCH" >/dev/null 2>&1; then
   say "patch already applied"
 elif git -C "$HOME_DIR/vexa" apply --check "$PATCH" >/dev/null 2>&1; then
   git -C "$HOME_DIR/vexa" apply "$PATCH"
   say "patch applied"
 else
-  HINT="The Vexa checkout differs from $VEXA_TAG. Remove $HOME_DIR/vexa and re-run."
+  HINT="The Vexa checkout differs from $UPSTREAM_TAG. Remove $HOME_DIR/vexa and re-run."
   echo "The local hardening patch does not apply to $HOME_DIR/vexa." >&2; false
 fi
 step_done
@@ -254,7 +254,7 @@ HINT="The adapter packages did not import. Re-run install.sh; if it repeats, rem
 step_done
 
 # ----------------------------------------------------------------------------- .env
-step "Local Vexa settings (.env)"
+step "Local gist settings (.env)"
 HINT="Could not write $HOME_DIR/vexa/.env. Check that the folder is writable."
 python3 - "$HOME_DIR/vexa/.env" <<'PY'
 import os, secrets, sys
@@ -359,14 +359,14 @@ say "engine file says $ENGINE"
 step_done
 
 # ----------------------------------------------------------------------------- start
-step "Start Vexa and the speech model"
-HINT="Vexa did not start. Run $HOME_DIR/vexa.sh status and read its error; re-run install.sh afterwards."
-"$HOME_DIR/vexa.sh" start
+step "Start gist and the speech model"
+HINT="gist did not start. Run $HOME_DIR/gist.sh status and read its error; re-run install.sh afterwards."
+"$HOME_DIR/gist.sh" start
 step_done
 
 step "Create local API keys"
-HINT="Key creation failed. Make sure Vexa is running: $HOME_DIR/vexa.sh status; then re-run install.sh."
-"$HOME_DIR/vexa.sh" keys
+HINT="Key creation failed. Make sure gist is running: $HOME_DIR/gist.sh status; then re-run install.sh."
+"$HOME_DIR/gist.sh" keys
 step_done
 
 # ----------------------------------------------------------------------------- notes agent
@@ -402,9 +402,9 @@ check "speech adapter health" curl -sf -o /dev/null "http://127.0.0.1:$STT_PORT/
 check "read key" test -s "$HOME_DIR/keys/read.key"
 check "control key" test -s "$HOME_DIR/keys/control.key"
 check "app installed" test -x /Applications/gist.app/Contents/MacOS/gist
-check "MCP server present" test -f "$HOME_DIR/mcp/vexa_readonly_mcp.py"
+check "MCP server present" test -f "$HOME_DIR/mcp/gist_readonly_mcp.py"
 check "notes agent file readable" "$HOME_DIR/stt/.venv/bin/python" -c 'import json,sys; json.load(open(sys.argv[1]))' "$HOME_DIR/notes-agent"
-check "Vexa reports the chosen engine" bash -c "cat '$HOME_DIR/engine' | grep -qx '$ENGINE'"
+check "gist reports the chosen engine" bash -c "cat '$HOME_DIR/engine' | grep -qx '$ENGINE'"
 
 if [ "$FAIL" = 0 ]; then
   printf '\nPASS — gist is installed.\n'

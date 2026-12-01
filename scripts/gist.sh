@@ -1,5 +1,5 @@
 #!/bin/bash
-# Local-only Vexa Lite control script. Run `./vexa.sh help`.
+# Local-only gist control script (runs the upstream Vexa Lite image). Run `./gist.sh help`.
 set -euo pipefail
 umask 077
 
@@ -10,7 +10,7 @@ export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
 
 MODEL="Systran/faster-whisper-small"
 STT_IMAGE="fedirz/faster-whisper-server:latest-cpu@sha256:760e5e43d427dc6cfbbc4731934b908b7de9c7e6d5309c6a1f0c8c923a5b6030"
-CACHE_VOLUME="vexa-lite-hfcache"
+CACHE_VOLUME="gist-lite-hfcache"
 API="http://127.0.0.1:8056"
 STT="http://127.0.0.1:8083"
 LOCAL_EMAIL="local-test@vexa.local"
@@ -22,17 +22,17 @@ LOCAL_EMAIL="local-test@vexa.local"
 ENGINE_FILE="$HOME_DIR/engine"   # preferred engine: vaani (also when unset) | turbo | apex | small
 TURBO_DIR="$HOME_DIR/stt"        # adapter, environment and token shared by every Mac engine
 DICTIONARY="$HOME_DIR/dictionary.json"  # gist's custom words; the adapter re-reads it when it changes
-TURBO_MODEL="${VEXA_TURBO_MODEL:-$HOME/.cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo/snapshots/a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb}"
-VAANI_MODEL="${VEXA_VAANI_MODEL:-$HOME_DIR/stt-models/vaani-2.1-flash-mlx}"
-APEX_MODEL="${VEXA_APEX_MODEL:-$HOME_DIR/stt-models/whisper-hindi2hinglish-apex-mlx}"
+TURBO_MODEL="${GIST_TURBO_MODEL:-$HOME/.cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo/snapshots/a4aaeec0636e6fef84abdcbe3544cb2bf7e9f6fb}"
+VAANI_MODEL="${GIST_VAANI_MODEL:-$HOME_DIR/stt-models/vaani-2.1-flash-mlx}"
+APEX_MODEL="${GIST_APEX_MODEL:-$HOME_DIR/stt-models/whisper-hindi2hinglish-apex-mlx}"
 MAC_ENGINES="turbo vaani apex"
 
 # sets MAC_* for one Mac engine
 mac_engine() { # turbo | vaani | apex
   case "$1" in
-    turbo) MAC_MODEL="$TURBO_MODEL"; MAC_PORT=8084; MAC_LABEL="local.vexa.stt-turbo"; MAC_ID="whisper-large-v3-turbo"; MAC_TITLE="Whisper large-v3-turbo"; MAC_LOG="$TURBO_DIR/adapter.log" ;;
-    vaani) MAC_MODEL="$VAANI_MODEL"; MAC_PORT=8087; MAC_LABEL="local.vexa.stt-vaani"; MAC_ID="vaani-2.1-flash"; MAC_TITLE="Vaani 2.1 Flash"; MAC_LOG="$TURBO_DIR/vaani.log" ;;
-    apex) MAC_MODEL="$APEX_MODEL"; MAC_PORT=8097; MAC_LABEL="local.vexa.stt-apex"; MAC_ID="whisper-hindi2hinglish-apex"; MAC_TITLE="Apex (Hindi & Hinglish)"; MAC_LOG="$TURBO_DIR/apex.log" ;;
+    turbo) MAC_MODEL="$TURBO_MODEL"; MAC_PORT=8084; MAC_LABEL="local.gist.stt-turbo"; MAC_ID="whisper-large-v3-turbo"; MAC_TITLE="Whisper large-v3-turbo"; MAC_LOG="$TURBO_DIR/adapter.log" ;;
+    vaani) MAC_MODEL="$VAANI_MODEL"; MAC_PORT=8087; MAC_LABEL="local.gist.stt-vaani"; MAC_ID="vaani-2.1-flash"; MAC_TITLE="Vaani 2.1 Flash"; MAC_LOG="$TURBO_DIR/vaani.log" ;;
+    apex) MAC_MODEL="$APEX_MODEL"; MAC_PORT=8097; MAC_LABEL="local.gist.stt-apex"; MAC_ID="whisper-hindi2hinglish-apex"; MAC_TITLE="Apex (Hindi & Hinglish)"; MAC_LOG="$TURBO_DIR/apex.log" ;;
     *) die "unknown Mac engine: $1" ;;
   esac
   MAC_URL="http://host.docker.internal:$MAC_PORT"
@@ -64,7 +64,7 @@ preferred_engine() { local e; e=$(cat "$ENGINE_FILE" 2>/dev/null || true); case 
 # which engine the existing app container was built for: turbo | vaani | apex | small | none
 container_engine() {
   local env engine
-  env=$(docker inspect vexa-lite --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null) || { echo none; return; }
+  env=$(docker inspect gist-lite --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null) || { echo none; return; }
   for engine in $MAC_ENGINES; do
     mac_engine "$engine"
     if printf '%s\n' "$env" | grep -qx "TRANSCRIPTION_SERVICE_URL=$MAC_URL"; then echo "$engine"; return; fi
@@ -72,7 +72,7 @@ container_engine() {
   echo small
 }
 
-app_running() { [ "$(docker inspect vexa-lite --format '{{.State.Running}}' 2>/dev/null)" = true ]; }
+app_running() { [ "$(docker inspect gist-lite --format '{{.State.Running}}' 2>/dev/null)" = true ]; }
 
 mac_healthy() { # engine
   mac_engine "$1"
@@ -90,7 +90,7 @@ mac_stop() { for engine in $MAC_ENGINES; do mac_stop_one "$engine"; done; }
 # Stops every Mac engine except the one about to run, so two models never hold the GPU at once.
 mac_stop_others() { local keep="$1" engine; for engine in $MAC_ENGINES; do [ "$engine" = "$keep" ] || mac_stop_one "$engine"; done; }
 
-# Runs under launchd only while Vexa needs it. The plist is kept here, NOT in ~/Library/LaunchAgents,
+# Runs under launchd only while gist needs it. The plist is kept here, NOT in ~/Library/LaunchAgents,
 # so nothing starts at login. The sandbox profile blocks every outgoing network connection.
 mac_start() { # engine
   local engine="$1"
@@ -132,12 +132,12 @@ PY
 
 # proves the app container can reach the adapter with its own address and token
 mac_reachable_from_app() {
-  docker exec vexa-lite python3 -c '
+  docker exec gist-lite python3 -c '
 import math, os, struct, sys, urllib.request
 n = 16000
 pcm = b"".join(struct.pack("<h", int(6000 * math.sin(i * 0.06))) for i in range(n))
 wav = b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, n, 2 * n, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
-b = b"vexaprobe"
+b = b"gistprobe"
 body = b"--" + b + b"\r\nContent-Disposition: form-data; name=\"file\"; filename=\"p.wav\"\r\n\r\n" + wav + b"\r\n--" + b + b"--\r\n"
 req = urllib.request.Request(os.environ["TRANSCRIPTION_SERVICE_URL"] + "/v1/audio/transcriptions", data=body, headers={
     "Content-Type": "multipart/form-data; boundary=" + b.decode(),
@@ -160,25 +160,25 @@ os.replace(tmp, path)
 ' "$REPO/.env" "$1"
 }
 
-# Vexa keeps a raw debug copy of meeting audio by default, even with recording off.
+# The image keeps a raw debug copy of meeting audio by default, even with recording off.
 # This switches it off (stored in the database), checks that the running app also has
 # recording off, and stops the app if either cannot be confirmed.
 privacy_on() {
   for _ in $(seq 1 60); do
-    docker exec vexa-lite curl -sf -o /dev/null http://127.0.0.1:8001/health 2>/dev/null && break
+    docker exec gist-lite curl -sf -o /dev/null http://127.0.0.1:8001/health 2>/dev/null && break
     sleep 2
   done
-  docker exec vexa-lite sh -c '[ "$RECORDING_ENABLED" = false ]' \
-    || { docker stop vexa-lite >/dev/null; die "recording is not confirmed off; Vexa app stopped"; }
+  docker exec gist-lite sh -c '[ "$RECORDING_ENABLED" = false ]' \
+    || { docker stop gist-lite >/dev/null; die "recording is not confirmed off; gist app stopped"; }
   local out
-  out=$(docker exec vexa-lite sh -c 'curl -sf -X PUT -H "X-Internal-Secret: $INTERNAL_API_SECRET" -H "Content-Type: application/json" -d "{\"capture_signal\":\"false\"}" http://127.0.0.1:8001/internal/settings/diagnostics') \
-    || { docker stop vexa-lite >/dev/null; die "could not disable the debug audio copy; Vexa app stopped"; }
+  out=$(docker exec gist-lite sh -c 'curl -sf -X PUT -H "X-Internal-Secret: $INTERNAL_API_SECRET" -H "Content-Type: application/json" -d "{\"capture_signal\":\"false\"}" http://127.0.0.1:8001/internal/settings/diagnostics') \
+    || { docker stop gist-lite >/dev/null; die "could not disable the debug audio copy; gist app stopped"; }
   echo "$out" | grep -Eq '"capture_signal": ?"false"' \
-    || { docker stop vexa-lite >/dev/null; die "debug audio copy is not confirmed off; Vexa app stopped"; }
+    || { docker stop gist-lite >/dev/null; die "debug audio copy is not confirmed off; gist app stopped"; }
   echo "  ✓ recording off, raw debug audio copy off"
   # the gateway answers before the meeting service does; do not report ready too early
   for _ in $(seq 1 60); do
-    docker exec vexa-lite curl -sf -o /dev/null http://127.0.0.1:8080/health 2>/dev/null && return 0
+    docker exec gist-lite curl -sf -o /dev/null http://127.0.0.1:8080/health 2>/dev/null && return 0
     sleep 2
   done
   die "the meeting service did not become ready"
@@ -188,9 +188,9 @@ privacy_on() {
 # over the ones in this exact Vexa image. Skipped (bot joins without camera, as upstream) if switched off,
 # not made, or made for another version.
 BOT_DIR="${GIST_BOT_DIR:-$HOME_DIR/kip-bot}"
-VEXA_IMAGE="vexaai/vexa-lite:v0.12.28"
+UPSTREAM_IMAGE="vexaai/vexa-lite:v0.12.28"
 bot_overlay_wanted() {
-  [ ! -e "$BOT_DIR/off" ] && [ "$(cat "$BOT_DIR/files/image" 2>/dev/null)" = "$VEXA_IMAGE" ] \
+  [ ! -e "$BOT_DIR/off" ] && [ "$(cat "$BOT_DIR/files/image" 2>/dev/null)" = "$UPSTREAM_IMAGE" ] \
     && grep -qx 'IMAGE_TAG=v0.12.28' "$REPO/.env"
 }
 bot_overlay_args() {
@@ -206,7 +206,7 @@ bot_overlay_args() {
 # true if the existing app container already matches what is wanted
 bot_overlay_current() {
   local mounted=false wanted=false
-  docker inspect vexa-lite --format '{{range .Mounts}}{{println .Destination}}{{end}}' 2>/dev/null | grep -qx /kip/camera.js && mounted=true
+  docker inspect gist-lite --format '{{range .Mounts}}{{println .Destination}}{{end}}' 2>/dev/null | grep -qx /kip/camera.js && mounted=true
   if bot_overlay_wanted && [ -f "$BOT_DIR/files/camera.js" ]; then wanted=true; fi
   [ "$mounted" = "$wanted" ]
 }
@@ -215,10 +215,15 @@ run_make() { # ui local_stt
   local extra="-e ENABLE_UI=false -e LOG_LEVEL=info -e GRADIO_ANALYTICS_ENABLED=False -e HF_HUB_DISABLE_TELEMETRY=1 -e WHISPER__COMPUTE_TYPE=int8 -e 'PRELOAD_MODELS=[\"$MODEL\"]'"
   if [ -n "$2" ]; then
     if model_cached; then extra="$extra -e HF_HUB_OFFLINE=1"; echo "  small speech model found locally: offline mode"; else echo "  first run: downloading the small speech model"; fi
-    docker rm -f vexa-lite-whisper >/dev/null 2>&1 || true
+    docker rm -f gist-lite-whisper >/dev/null 2>&1 || true
   fi
+  # gist-owned Docker names; the upstream Makefile's own defaults are not used
   make --no-print-directory -C "$REPO/deploy/lite" up test "LOCAL_STT=$2" "WHISPER_MODEL=$MODEL" \
-    "WHISPER_IMAGE=$STT_IMAGE" "STT_EXTRA_ARGS=$extra" "UI=$1" "APP_EXTRA_ARGS=$(bot_overlay_args)"
+    "WHISPER_IMAGE=$STT_IMAGE" "STT_EXTRA_ARGS=$extra" "UI=$1" "APP_EXTRA_ARGS=$(bot_overlay_args)" \
+    "NETWORK=gist-lite-net" "PG_CONTAINER=gist-lite-postgres" "APP_CONTAINER=gist-lite" \
+    "STORAGE_CONTAINER=gist-lite-storage" "WHISPER_CONTAINER=gist-lite-whisper" \
+    "PG_VOLUME=gist-lite-pgdata" "STORAGE_VOLUME=gist-lite-storagedata" "STT_CACHE_VOLUME=gist-lite-hfcache" \
+    "MINIO_ACCESS_KEY=gist-access-key" "MINIO_SECRET_KEY=gist-secret-key" "MINIO_BUCKET=gist"
 }
 
 create_small() { # ui
@@ -248,11 +253,11 @@ create() { # $1 = "1" to publish the web page
       if mac_reachable_from_app; then
         mac_engine "$engine"
         # the small model stays installed as the fallback, but does not need to run
-        docker stop vexa-lite-whisper >/dev/null 2>&1 || true
+        docker stop gist-lite-whisper >/dev/null 2>&1 || true
         echo "  transcription: $MAC_TITLE (on this Mac)"
         return 0
       fi
-      echo "  $engine: Vexa cannot reach it"
+      echo "  $engine: gist cannot reach it"
     fi
     echo "  WARNING: using the Whisper small fallback instead of $engine"
   fi
@@ -263,42 +268,42 @@ start() {
   ensure_docker
   local engine c
   engine=$(container_engine)
-  for c in vexa-lite-storage vexa-lite-postgres vexa-lite; do
+  for c in gist-lite-storage gist-lite-postgres gist-lite; do
     docker inspect "$c" >/dev/null 2>&1 || { create ""; return; }
   done
   if ! app_running; then
     # a plain start never brings the web page back, and applies the preferred engine
-    if docker inspect vexa-lite --format '{{json .HostConfig.PortBindings}}' | grep -q '"3001/tcp"' \
+    if docker inspect gist-lite --format '{{json .HostConfig.PortBindings}}' | grep -q '"3001/tcp"' \
       || [ "$engine" != "$(preferred_engine)" ] || ! bot_overlay_current; then create ""; return; fi
   fi
-  if [ "$engine" = small ]; then docker inspect vexa-lite-whisper >/dev/null 2>&1 || { create ""; return; }; fi
-  docker start vexa-lite-storage vexa-lite-postgres >/dev/null
-  for _ in $(seq 1 30); do docker exec vexa-lite-postgres pg_isready -U postgres -d vexa -q 2>/dev/null && break; sleep 2; done
+  if [ "$engine" = small ]; then docker inspect gist-lite-whisper >/dev/null 2>&1 || { create ""; return; }; fi
+  docker start gist-lite-storage gist-lite-postgres >/dev/null
+  for _ in $(seq 1 30); do docker exec gist-lite-postgres pg_isready -U postgres -d vexa -q 2>/dev/null && break; sleep 2; done
   if [ "$engine" != small ]; then
     if ! mac_start "$engine"; then
-      app_running && die "$engine is not available while Vexa is running; switch with: ./vexa.sh engine small"
+      app_running && die "$engine is not available while gist is running; switch with: ./gist.sh engine small"
       echo "  WARNING: using the Whisper small fallback instead of $engine"
       create_small ""; return
     fi
   else
     mac_stop
-    docker start vexa-lite-whisper >/dev/null
+    docker start gist-lite-whisper >/dev/null
     wait_url "$STT/health" "speech-to-text"
   fi
-  docker start vexa-lite >/dev/null
+  docker start gist-lite >/dev/null
   wait_url "$API/health" "API"
   privacy_on
-  echo "Vexa is running on this Mac only: $API (transcription: $engine)"
+  echo "gist is running on this Mac only: $API (transcription: $engine)"
 }
 
 stop() {
   mac_stop
-  docker info >/dev/null 2>&1 || { echo "Docker is not running; Vexa is stopped."; return 0; }
+  docker info >/dev/null 2>&1 || { echo "Docker is not running; gist is stopped."; return 0; }
   local c
-  for c in vexa-lite vexa-lite-whisper vexa-lite-postgres vexa-lite-storage; do
+  for c in gist-lite gist-lite-whisper gist-lite-postgres gist-lite-storage; do
     if docker inspect "$c" >/dev/null 2>&1; then docker stop -t 30 "$c" >/dev/null && echo "  stopped $c"; fi
   done
-  echo "Vexa stopped. Data is kept."
+  echo "gist stopped. Data is kept."
 }
 
 status() {
@@ -307,8 +312,8 @@ status() {
   mac_healthy vaani && echo "Vaani service: healthy" || echo "Vaani service: not running"
   mac_healthy apex && echo "Apex service: healthy" || echo "Apex service: not running"
   docker info >/dev/null 2>&1 || { echo "Docker is not running."; return 0; }
-  echo "Vexa app built for: $(container_engine)"
-  docker ps -a --filter name=vexa-lite --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+  echo "gist app built for: $(container_engine)"
+  docker ps -a --filter name=gist-lite --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
   curl -sf -o /dev/null --max-time 5 "$API/health" && echo "API: healthy" || echo "API: down"
   curl -sf -o /dev/null --max-time 5 "$STT/health" && echo "Whisper small service: healthy" || echo "Whisper small service: not running"
 }
@@ -331,7 +336,7 @@ engine() {
       if docker info >/dev/null 2>&1; then require_no_active_bot; fi
       echo "$1" >"$ENGINE_FILE"
       if docker info >/dev/null 2>&1 && app_running; then create ""; else mac_stop; echo "Saved. Applies at the next start."; fi ;;
-    *) die "usage: ./vexa.sh engine vaani|turbo|apex|small|status" ;;
+    *) die "usage: ./gist.sh engine vaani|turbo|apex|small|status" ;;
   esac
 }
 
@@ -339,7 +344,7 @@ setup_keys() {
   [ -s "$KEYS/read.key" ] && [ -s "$KEYS/control.key" ] && { echo "Keys already exist in $KEYS"; return 0; }
   mkdir -p "$KEYS"; chmod 700 "$KEYS"
   local tmp; tmp=$(mktemp "$KEYS/.new.XXXXXX")
-  docker exec -i vexa-lite python3 - "$LOCAL_EMAIL" >"$tmp" <<'PY'
+  docker exec -i gist-lite python3 - "$LOCAL_EMAIL" >"$tmp" <<'PY'
 import json, os, sys, urllib.request, urllib.error
 email, base = sys.argv[1], "http://127.0.0.1:8001"
 headers = {"X-Admin-API-Key": os.environ["ADMIN_API_TOKEN"] if os.environ.get("ADMIN_API_TOKEN") else os.environ["ADMIN_TOKEN"],
@@ -368,12 +373,12 @@ PY
 # curl with a key taken from a file, so the key never appears in the process list
 api() { # keyfile curl-args...
   local keyfile="$1"; shift
-  [ -s "$keyfile" ] || die "missing key $keyfile (run: ./vexa.sh keys)"
+  [ -s "$keyfile" ] || die "missing key $keyfile (run: ./gist.sh keys)"
   printf 'header = "X-API-Key: %s"\n' "$(cat "$keyfile")" | curl -sS --max-time 60 -K - "$@"
 }
 
 join() { # link [auto|en|de|hi]
-  local url="${1:-}" language="${2:-}"; [ -n "$url" ] || die "usage: ./vexa.sh join '<meeting link>' [auto|en|de|hi]"
+  local url="${1:-}" language="${2:-}"; [ -n "$url" ] || die "usage: ./gist.sh join '<meeting link>' [auto|en|de|hi]"
   case "$language" in "" | auto | en | de | hi) ;; *) die "language must be auto, en, de or hi" ;; esac
   echo "This sends a visible bot named 'gist' into the meeting. Everyone sees it."
   echo "Tell participants first and get their consent. Audio is transcribed on this Mac; recording is off."
@@ -387,21 +392,21 @@ join() { # link [auto|en|de|hi]
 if sys.argv[2] != "auto": body["language"] = sys.argv[2]
 print(json.dumps(body))' "$url" "$language" \
     | api "$KEYS/control.key" -H 'Content-Type: application/json' --data-binary @- -w '\nHTTP %{http_code}\n' "$API/bots"
-  echo "Admit the bot from the meeting lobby. Remove it with: ./vexa.sh leave <platform> <meeting id>"
+  echo "Admit the bot from the meeting lobby. Remove it with: ./gist.sh leave <platform> <meeting id>"
 }
 
 leave() {
-  [ $# -eq 2 ] || die "usage: ./vexa.sh leave <google_meet|teams|zoom|jitsi> <meeting id>"
+  [ $# -eq 2 ] || die "usage: ./gist.sh leave <google_meet|teams|zoom|jitsi> <meeting id>"
   [[ "$1" =~ ^[a-z_]+$ && "$2" =~ ^[A-Za-z0-9._@:-]+$ ]] || die "unexpected characters"
   api "$KEYS/control.key" -X DELETE -w '\nHTTP %{http_code}\n' "$API/bots/$1/$2"
 }
 
-# One consistent copy of Vexa's database (meetings and transcripts) while it keeps running.
+# One consistent copy of the meeting database (meetings and transcripts) while it keeps running.
 backup() { # [folder]
-  local folder="${1:-$HOME_DIR/backups}" container="${VEXA_PG_CONTAINER:-vexa-lite-postgres}" file
-  [ "$(docker inspect "$container" --format '{{.State.Running}}' 2>/dev/null)" = true ] || die "the database is not running (./vexa.sh start)"
+  local folder="${1:-$HOME_DIR/backups}" container="${GIST_PG_CONTAINER:-gist-lite-postgres}" file
+  [ "$(docker inspect "$container" --format '{{.State.Running}}' 2>/dev/null)" = true ] || die "the database is not running (./gist.sh start)"
   [ -d "$folder" ] || mkdir -m 700 -p "$folder"
-  file="$folder/vexa-db-$(date +%Y%m%d-%H%M%S).dump"
+  file="$folder/gist-db-$(date +%Y%m%d-%H%M%S).dump"
   docker exec "$container" pg_dump -U postgres -d vexa -Fc >"$file.part" || { rm -f "$file.part"; die "backup failed"; }
   docker exec -i "$container" pg_restore --list <"$file.part" >/dev/null || { rm -f "$file.part"; die "backup is not readable"; }
   chmod 600 "$file.part"; mv "$file.part" "$file"
@@ -418,28 +423,28 @@ case "${1:-help}" in
   start) start ;;
   stop) stop; if [ "${2:-}" = "--quit-docker" ] && docker info >/dev/null 2>&1; then docker desktop stop; fi ;;
   status) status ;;
-  privacy) docker info >/dev/null 2>&1 && app_running || die "Vexa is not running"; privacy_on ;;
+  privacy) docker info >/dev/null 2>&1 && app_running || die "gist is not running"; privacy_on ;;
   engine) shift; engine "$@" ;;
   recreate) ensure_docker; require_no_active_bot; create ""; echo "Web page: off" ;;
-  ui-on) ensure_docker; require_no_active_bot; create 1; echo "Web page: http://localhost:3001 (sign in with $LOCAL_EMAIL). Run ./vexa.sh ui-off when done." ;;
+  ui-on) ensure_docker; require_no_active_bot; create 1; echo "Web page: http://localhost:3001 (sign in with $LOCAL_EMAIL). Run ./gist.sh ui-off when done." ;;
   ui-off) ensure_docker; require_no_active_bot; create ""; echo "Web page: off" ;;
   keys) ensure_docker; setup_keys ;;
   join) shift; join "$@" ;;
   leave) shift; leave "$@" ;;
-  logs) docker logs --tail "${2:-100}" vexa-lite ;;
+  logs) docker logs --tail "${2:-100}" gist-lite ;;
   *) cat <<EOF
-./vexa.sh start                 start Vexa (starts Docker if needed)
-./vexa.sh stop [--quit-docker]  stop Vexa and the speech service, keep data; optionally quit Docker
-./vexa.sh status                engine, containers, ports, health
-./vexa.sh engine vaani|turbo|apex|small  transcription: vaani (default, experimental), turbo, apex or small (Docker)
-./vexa.sh privacy               confirm recording and the debug audio copy are off
-./vexa.sh ui-on | ui-off        show or hide the local web page (rebuilds the app container)
-./vexa.sh recreate              rebuild containers from the settings, keep data
-./vexa.sh keys                  create the two local API keys (once)
-./vexa.sh join '<meeting link>' [auto|en|de|hi]  send the bot (asks first; "en" by default with Vaani)
-./vexa.sh leave <platform> <id> remove the bot
-./vexa.sh logs [lines]          recent app logs
-./vexa.sh backup [folder]       copy of the meeting database (default ~/vexa-local/backups)
+./gist.sh start                 start gist (starts Docker if needed)
+./gist.sh stop [--quit-docker]  stop gist and the speech service, keep data; optionally quit Docker
+./gist.sh status                engine, containers, ports, health
+./gist.sh engine vaani|turbo|apex|small  transcription: vaani (default, experimental), turbo, apex or small (Docker)
+./gist.sh privacy               confirm recording and the debug audio copy are off
+./gist.sh ui-on | ui-off        show or hide the local web page (rebuilds the app container)
+./gist.sh recreate              rebuild containers from the settings, keep data
+./gist.sh keys                  create the two local API keys (once)
+./gist.sh join '<meeting link>' [auto|en|de|hi]  send the bot (asks first; "en" by default with Vaani)
+./gist.sh leave <platform> <id> remove the bot
+./gist.sh logs [lines]          recent app logs
+./gist.sh backup [folder]       copy of the meeting database (default ~/gist-local/backups)
 EOF
   ;;
 esac

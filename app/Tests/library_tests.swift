@@ -49,7 +49,7 @@ func libraryTests(home: URL) async {
         let saved = try library.meetings()[0]
         check("speakers in order of first appearance, and the end time", saved.speakers == ["Ann Example", "Bea Beispiel"] && saved.ended == "2026-11-30T09:07:00")
         let reused = try library.save(meeting(7, created: "2027-01-05T10:00:00"), lines: lines).id
-        check("a reused Vexa number with another date is a separate meeting", try reused != id && library.meetings().count == 2)
+        check("a reused gist number with another date is a separate meeting", try reused != id && library.meetings().count == 2)
         check("an empty transcript never replaces a saved one", (try? library.save(meeting(7), lines: [])) == nil)
         let short = try? library.save(meeting(7), lines: Array(lines.prefix(2)))
         check("a shorter transcript never replaces a saved one", try short == nil && library.lines(id).count == 5)

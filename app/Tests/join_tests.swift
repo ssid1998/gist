@@ -1,4 +1,4 @@
-// "Add gist" against the pretend Vexa and control script: model switch, failure, fallback and cancel.
+// "Add gist" against the pretend gist and control script: model switch, failure, fallback and cancel.
 import Foundation
 
 @MainActor
@@ -15,7 +15,7 @@ private final class Run {
 @MainActor
 func joinTests(home: URL, config: AppConfig, log: String) async {
     print("add gist: model and language")
-    let client = VexaClient(config: config)
+    let client = GistClient(config: config)
     let files = FileManager.default
     func path(_ name: String) -> URL { home.appendingPathComponent(name) }
     func put(_ name: String, _ text: String = "") { try? text.write(to: path(name), atomically: true, encoding: .utf8) }
@@ -33,7 +33,7 @@ func joinTests(home: URL, config: AppConfig, log: String) async {
                 run.calls.append(arguments.joined(separator: " "))
                 let result = await config.script(arguments)
                 if run.cancelAfter == arguments.first { run.cancel = true; run.cancelAfter = nil }
-                if !result.succeeded { throw VexaError(result.problem) }
+                if !result.succeeded { throw GistError(result.problem) }
                 return result
             },
             send: { language in

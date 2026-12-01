@@ -1,5 +1,5 @@
 // gist: the meeting app. A Dock app with one main window, Settings, standard menus and a menu bar item,
-// in front of the local Vexa set up in ~/vexa-local.
+// in front of the local gist set up in ~/gist-local.
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 @MainActor
 final class AppController: NSObject, ObservableObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     let config = AppConfig.load()
-    lazy var client = VexaClient(config: config)
+    lazy var client = GistClient(config: config)
     lazy var store = GistStore(config: config, client: client)
     lazy var join = JoinModel(app: self)
     @Published var snapshot = Snapshot()
@@ -43,11 +43,11 @@ final class AppController: NSObject, ObservableObject, NSApplicationDelegate, NS
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if TESTHOOKS
-        if let name = ProcessInfo.processInfo.environment["VEXA_MENU_APPEARANCE"] {
+        if let name = ProcessInfo.processInfo.environment["GIST_MENU_APPEARANCE"] {
             NSApp.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
         }
-        if let folder = ProcessInfo.processInfo.environment["VEXA_MENU_ICONS"] { renderIcons(into: URL(fileURLWithPath: folder)) }
-        if let folder = ProcessInfo.processInfo.environment["VEXA_MENU_DIALOGS"] {  // which fonts the windows really use
+        if let folder = ProcessInfo.processInfo.environment["GIST_MENU_ICONS"] { renderIcons(into: URL(fileURLWithPath: folder)) }
+        if let folder = ProcessInfo.processInfo.environment["GIST_MENU_DIALOGS"] {  // which fonts the windows really use
             let used = [("title", Typeface.heading(TypeSize.title), "Client demo"), ("section", Typeface.heading(TypeSize.section), "Summary"),
                         ("body", Typeface.text(TypeSize.body), "Client demo"), ("hindi body", Typeface.text(TypeSize.body), "शुक्रवार"),
                         ("hindi title", Typeface.heading(TypeSize.title), "लॉन्च की तैयारी")].map { name, font, text -> String in
@@ -318,17 +318,17 @@ final class AppController: NSObject, ObservableObject, NSApplicationDelegate, NS
     // MARK: actions
 
     private func operate(_ title: String, _ arguments: [String], progress: ((String) -> Void)? = nil) async throws -> ScriptResult {
-        if let busy { throw VexaError("Still working: \(busy). Try again in a moment.") }
+        if let busy { throw GistError("Still working: \(busy). Try again in a moment.") }
         busy = title
         rebuild()
         let result = await config.script(arguments) { line in
-            Task { @MainActor in progress?(line.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "Vexa", with: "gist")) }
+            Task { @MainActor in progress?(line.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "gist", with: "gist")) }
         }
         busy = nil
         let stamp = Date().formatted(date: .omitted, time: .standard)
         log = String((log + "\n\(stamp)  \(arguments.joined(separator: " "))\n\(result.output)").suffix(20000))
         await refresh()
-        if !result.succeeded { throw VexaError(result.problem) }
+        if !result.succeeded { throw GistError(result.problem) }
         return result
     }
 
@@ -441,7 +441,7 @@ final class AppController: NSObject, ObservableObject, NSApplicationDelegate, NS
     /// Brings the app forward after a choice. Test builds can stay in the background.
     private func comeForward() {
         #if TESTHOOKS
-        if ProcessInfo.processInfo.environment["VEXA_MENU_QUIET"] != nil { return }
+        if ProcessInfo.processInfo.environment["GIST_MENU_QUIET"] != nil { return }
         #endif
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -518,7 +518,7 @@ final class AppController: NSObject, ObservableObject, NSApplicationDelegate, NS
     /// Asks where to save a file; it is the user's choice every time.
     func chooseSavePlace(_ name: String, type: UTType, message: String) -> URL? {
         #if TESTHOOKS
-        if let folder = ProcessInfo.processInfo.environment["VEXA_MENU_DIALOGS"] {
+        if let folder = ProcessInfo.processInfo.environment["GIST_MENU_DIALOGS"] {
             _ = scriptedAnswer("Save place: \(name)", message)
             return URL(fileURLWithPath: folder).appendingPathComponent("saved-" + name)
         }
@@ -534,7 +534,7 @@ final class AppController: NSObject, ObservableObject, NSApplicationDelegate, NS
     #if TESTHOOKS
     /// Test builds can answer dialogs from a file instead of showing them (title and answer are logged).
     func scriptedAnswer(_ title: String, _ text: String) -> Bool? {
-        guard let folder = ProcessInfo.processInfo.environment["VEXA_MENU_DIALOGS"] else { return nil }
+        guard let folder = ProcessInfo.processInfo.environment["GIST_MENU_DIALOGS"] else { return nil }
         let answer = (try? String(contentsOfFile: folder + "/answer", encoding: .utf8))?.hasPrefix("yes") ?? false
         let path = folder + "/dialogs.log"
         let old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""

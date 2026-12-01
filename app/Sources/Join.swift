@@ -49,7 +49,7 @@ struct JoinSteps {
 /// The bot is only sent when the chosen model is confirmed to be running.
 @MainActor
 func runJoin(model: Engine, language: String, languageChosen: Bool, steps: JoinSteps) async throws -> Bool {
-    let notSwitched = VexaError("Model did not switch, so gist was not sent.")
+    let notSwitched = GistError("Model did not switch, so gist was not sent.")
     var previous: String?   // the saved model before this run changed it
     func putBack() async {
         guard let previous else { return }
@@ -60,7 +60,7 @@ func runJoin(model: Engine, language: String, languageChosen: Bool, steps: JoinS
     do {
         if steps.cancelled() { return false }
         if modelLock(now) != nil {
-            if now.state != .running(model) { throw VexaError("gist is in a meeting, so the model cannot change.") }
+            if now.state != .running(model) { throw GistError("gist is in a meeting, so the model cannot change.") }
         } else if model.rawValue != now.preferred || (now.isUp && now.state != .running(model)) {
             steps.status("Switching model…")
             if model.rawValue != now.preferred { previous = now.preferred }
@@ -81,8 +81,8 @@ func runJoin(model: Engine, language: String, languageChosen: Bool, steps: JoinS
             if result.usedFallback && model != .small { throw notSwitched }
         }
         now = await steps.snapshot()
-        if now.state == .noSpeech { throw VexaError("Speech recognition is not running, so gist was not sent.") }
-        if !now.isUp { throw VexaError("Transcription is not ready, so gist was not sent.") }
+        if now.state == .noSpeech { throw GistError("Speech recognition is not running, so gist was not sent.") }
+        if !now.isUp { throw GistError("Transcription is not ready, so gist was not sent.") }
         if now.state != .running(model) { throw notSwitched }
 
         if steps.cancelled() { await putBack(); return false }

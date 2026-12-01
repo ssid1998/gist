@@ -12,36 +12,36 @@
 	<key>KeepAlive</key>
 	<true/>
 	<key>Label</key>
-	<string>local.vexa.stt-vaani</string>
+	<string>local.gist.stt-vaani</string>
 	<key>ProcessType</key>
 	<string>Interactive</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string>/usr/bin/sandbox-exec</string>
 		<string>-f</string>
-		<string>/Users/sid/vexa-local/stt/no-network.sb</string>
-		<string>/Users/sid/vexa-local/stt/.venv/bin/python</string>
+		<string>/Users/sid/gist-local/stt/no-network.sb</string>
+		<string>/Users/sid/gist-local/stt/.venv/bin/python</string>
 		<string>-I</string>
 		<string>-B</string>
-		<string>/Users/sid/vexa-local/stt/turbo_server.py</string>
+		<string>/Users/sid/gist-local/stt/turbo_server.py</string>
 		<string>--model</string>
-		<string>/Users/sid/vexa-local/stt-models/vaani-2.1-flash-mlx</string>
+		<string>/Users/sid/gist-local/stt-models/vaani-2.1-flash-mlx</string>
 		<string>--token-file</string>
-		<string>/Users/sid/vexa-local/stt/token</string>
+		<string>/Users/sid/gist-local/stt/token</string>
 		<string>--port</string>
 		<string>8087</string>
 		<string>--dictionary</string>
-		<string>/Users/sid/vexa-local/dictionary.json</string>
+		<string>/Users/sid/gist-local/dictionary.json</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>StandardErrorPath</key>
-	<string>/Users/sid/vexa-local/stt/vaani.log</string>
+	<string>/Users/sid/gist-local/stt/vaani.log</string>
 	<key>StandardOutPath</key>
-	<string>/Users/sid/vexa-local/stt/vaani.log</string>
+	<string>/Users/sid/gist-local/stt/vaani.log</string>
 	<key>ThrottleInterval</key>
 	<integer>10</integer>
 	<key>WorkingDirectory</key>
-	<string>/Users/sid/vexa-local/stt</string>
+	<string>/Users/sid/gist-local/stt</string>
 </dict>
 </plist>

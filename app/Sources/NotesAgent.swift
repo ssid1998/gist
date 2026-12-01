@@ -42,7 +42,7 @@ final class OpenBotClient: AgentChannel {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
               let mode = attributes[.posixPermissions] as? NSNumber,
               let text = try? String(contentsOfFile: path, encoding: .utf8) else {
-            throw VexaError("OpenBot is not running.")
+            throw GistError("OpenBot is not running.")
         }
         if mode.intValue & 0o077 != 0 { throw CloudRefusal(message: "OpenBot's access file is readable by others; it was not used.") }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -62,7 +62,7 @@ final class OpenBotClient: AgentChannel {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let data: Data, response: URLResponse
-        do { (data, response) = try await session.data(for: request) } catch { throw VexaError("OpenBot did not answer.") }
+        do { (data, response) = try await session.data(for: request) } catch { throw GistError("OpenBot did not answer.") }
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, (try? JSONSerialization.jsonObject(with: data)) ?? [:])
     }
 
@@ -73,7 +73,7 @@ final class OpenBotClient: AgentChannel {
         case 403: return CloudRefusal(message: "Local scripts is off for the notes agent “\(agent.name)” (its settings → Permissions).")
         case 404: return CloudRefusal(message: "The agent “\(agent.name)” was not found in OpenBot.")
         case 400, 413, 415: return CloudRefusal(message: text)
-        default: return VexaError(text)
+        default: return GistError(text)
         }
     }
 
@@ -363,14 +363,14 @@ enum NotesProgress: Equatable {
     case failed(String)
 }
 
-func meetingIdentity(vexaID: Int, platform: String, nativeID: String, created: String) -> String {
-    "\(vexaID)|\(platform)|\(nativeID)|\(created)"
+func meetingIdentity(gistID: Int, platform: String, nativeID: String, created: String) -> String {
+    "\(gistID)|\(platform)|\(nativeID)|\(created)"
 }
 extension SavedMeeting {
-    var identity: String { meetingIdentity(vexaID: vexaID, platform: platform, nativeID: nativeID, created: created) }
+    var identity: String { meetingIdentity(gistID: gistID, platform: platform, nativeID: nativeID, created: created) }
 }
 extension Meeting {
-    var identity: String { meetingIdentity(vexaID: id, platform: platform, nativeID: nativeID, created: createdAt ?? "") }
+    var identity: String { meetingIdentity(gistID: id, platform: platform, nativeID: nativeID, created: createdAt ?? "") }
 }
 
 @MainActor

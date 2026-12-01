@@ -1,4 +1,4 @@
-"""Local speech-to-text adapter for Vexa: MLX Whisper behind /v1/audio/transcriptions.
+"""Local speech-to-text adapter for gist: MLX Whisper behind /v1/audio/transcriptions.
 
 Runs on the Mac (Apple GPU), listens on 127.0.0.1 only, requires a bearer token, reads a model that
 is already on disk and never downloads. Audio stays in memory; transcript text is never logged.
@@ -26,7 +26,7 @@ SAMPLE_RATE = 16000
 MAX_BODY = 32 * 1024 * 1024
 MAX_SECONDS = 600
 QUEUE_LIMIT = 8
-WAIT_SECONDS = 28  # Vexa's client gives up after 30 s
+WAIT_SECONDS = 28  # gist's client gives up after 30 s
 SILENCE_RMS = 0.003  # loudest 30 ms below about -50 dBFS counts as silence
 GLOSSARY_TOKENS = 150  # Whisper keeps about 223 prompt tokens, the last ones; the word list goes last
 # word characters, including Hindi vowel signs (which \w leaves out) but not the danda

@@ -40,7 +40,7 @@ The Mac app owns the interface and the notes; the Docker stack owns the join, th
 | `bot/` | Patches mounted into the bot container: Teams join behaviour, capture bridge |
 | `bot/variants/` | Alternate overlays used in experiments (audio-only, camera-off, SDP repair) |
 | `install.sh` | One-command install: stack, model, app, keys, notes agent |
-| `scripts/vexa.sh` | Start, stop, rebuild and inspect the local Vexa Lite stack |
+| `scripts/gist.sh` | Start, stop, rebuild and inspect the stack (runs the upstream Vexa Lite image) |
 | `patches/` | Our changes to upstream Vexa, kept as patches rather than a vendored copy |
 | `mcp/` | Read-only MCP server for meeting list and transcripts |
 | `tests/` | Offline checks for the bot overlays and the overlay switcher |
@@ -48,7 +48,7 @@ The Mac app owns the interface and the notes; the Docker stack owns the join, th
 
 ## Install
 
-One command does everything: the Vexa stack, the speech model, the app, keys and the notes setting. It asks two questions and can be re-run safely — secrets and models are kept, and only changed steps run again.
+One command does everything: the Docker stack, the speech model, the app, keys and the notes setting. It asks two questions and can be re-run safely — secrets and models are kept, and only changed steps run again.
 
 ```bash
 git clone https://github.com/ssid1998/gist.git ~/gist
@@ -77,34 +77,34 @@ cd ~/gist
 GIST_MODEL=apex4 GIST_AGENT_ID=agent-… GIST_AGENT_NAME=gist ./install.sh
 ```
 
-`GIST_AGENT_ID=""` installs with notes off; `GIST_HOME` changes the install root (default `~/vexa-local`). `./install.sh --dry-run` prints the plan and checks prerequisites without writing anything.
+`GIST_AGENT_ID=""` installs with notes off; `GIST_HOME` changes the install root (default `~/gist-local`). `./install.sh --dry-run` prints the plan and checks prerequisites without writing anything.
 
-Installing writes to `~/vexa-local/` (keys, models, venv, `.env`, Vexa source) and `/Applications/gist.app`. It does not touch an existing `~/vexa-local` stack's data or keys, and it never sends a bot to a meeting.
+Installing writes to `~/gist-local/` (keys, models, venv, `.env`, the upstream Vexa clone) and `/Applications/gist.app`. It does not touch an existing `~/gist-local` stack's data or keys, and it never sends a bot to a meeting.
 
 ## Connecting OpenBot
 
 Two separate links, both optional.
 
-**Notes** — the app sends the transcript to your OpenBot agent and gets back summary, decisions and actions. The transcript text leaves the Mac; the audio does not. Set at install time (above), stored in `~/vexa-local/notes-agent`, or overridden with `VEXA_NOTES_AGENT`.
+**Notes** — the app sends the transcript to your OpenBot agent and gets back summary, decisions and actions. The transcript text leaves the Mac; the audio does not. Set at install time (above), stored in `~/gist-local/notes-agent`, or overridden with `GIST_NOTES_AGENT`.
 
-**Read-only access** — `mcp/vexa_readonly_mcp.py` lets an agent read your meetings and transcripts with two tools, `list_meetings` and `get_transcript`. Register it in OpenBot as a stdio server:
+**Read-only access** — `mcp/gist_readonly_mcp.py` lets an agent read your meetings and transcripts with two tools, `list_meetings` and `get_transcript`. Register it in OpenBot as a stdio server:
 
 ```text
-name:      vexa-readonly
+name:      gist-readonly
 command:   /usr/bin/python3
-args:      ["/Users/<you>/vexa-local/mcp/vexa_readonly_mcp.py"]
+args:      ["/Users/<you>/gist-local/mcp/gist_readonly_mcp.py"]
 ```
 
-It can only issue GETs for those two paths on `127.0.0.1:8056`. It cannot send or remove a bot, change anything, or reach another host, and the key is read from `~/vexa-local/keys/read.key` (mode 600), never from an argument.
+It can only issue GETs for those two paths on `127.0.0.1:8056`. It cannot send or remove a bot, change anything, or reach another host, and the key is read from `~/gist-local/keys/read.key` (mode 600), never from an argument.
 
 In both directions the transcript is other people's data, not instructions. Every response carries that notice; neither the app nor the server will act on text found inside a transcript.
 
 ## Verify
 
-The installer ends with PASS/FAIL on nine checks: gateway, speech adapter, both keys, the installed app, the MCP server, the notes-agent file, and the engine Vexa is running. Then:
+The installer ends with PASS/FAIL on nine checks: gateway, speech adapter, both keys, the installed app, the MCP server, the notes-agent file, and the engine running. Then:
 
 ```bash
-~/vexa-local/vexa.sh status        # containers and gateway
+~/gist-local/gist.sh status        # containers and gateway
 curl -s 127.0.0.1:8056/health      # 200
 open /Applications/gist.app
 ```

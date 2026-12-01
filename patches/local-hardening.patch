@@ -2,12 +2,12 @@ diff --git a/deploy/lite/Makefile b/deploy/lite/Makefile
 index db1b3c2..1551890 100644
 --- a/deploy/lite/Makefile
 +++ b/deploy/lite/Makefile
-@@ -68,6 +68,12 @@ WHISPER_CONTAINER ?= vexa-lite-whisper
+@@ -68,6 +68,12 @@ WHISPER_CONTAINER ?= gist-lite-whisper
  WHISPER_IMAGE    ?= fedirz/faster-whisper-server:latest-cpu
  WHISPER_MODEL    ?= Systran/faster-whisper-tiny.en
  HOST_STT_PORT    ?= 8083
 +# --- local hardening (this Mac): ports bind 127.0.0.1, model cache persists, web UI only with UI=1 ---
-+STT_CACHE_VOLUME ?= vexa-lite-hfcache
++STT_CACHE_VOLUME ?= gist-lite-hfcache
 +STT_EXTRA_ARGS   ?=
 +# start the installed server directly: the image's default `uv run` downloads build tools at every start
 +STT_CMD          ?= /root/faster-whisper-server/.venv/bin/uvicorn --factory faster_whisper_server.main:create_app

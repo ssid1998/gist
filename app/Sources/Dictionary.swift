@@ -61,7 +61,7 @@ enum WordList {
     /// Words (not corrections) from EnviousWispr's word list, which is only read.
     static func importable(from url: URL, existing: [DictionaryEntry]) throws -> [DictionaryEntry] {
         guard let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any],
-              let words = object["words"] as? [[String: Any]] else { throw VexaError("That word list could not be read.") }
+              let words = object["words"] as? [[String: Any]] else { throw GistError("That word list could not be read.") }
         var known = Set(existing.map { $0.word.lowercased() })
         return words.compactMap { item in
             guard let word = (item["canonical"] as? String)?.trimmingCharacters(in: .whitespaces), !word.isEmpty,
@@ -75,10 +75,10 @@ enum WordList {
 func writePrivately(_ data: Data, to url: URL) throws {
     let temporary = url.deletingLastPathComponent().appendingPathComponent("." + UUID().uuidString)
     guard FileManager.default.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
-        throw VexaError("A file could not be written.")
+        throw GistError("A file could not be written.")
     }
     if rename(temporary.path, url.path) != 0 {
         try? FileManager.default.removeItem(at: temporary)
-        throw VexaError("A file could not be saved.")
+        throw GistError("A file could not be saved.")
     }
 }

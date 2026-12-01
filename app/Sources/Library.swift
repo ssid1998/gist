@@ -1,5 +1,5 @@
 // gist's own store: meetings, transcripts, notes and search, in one SQLite file readable only by this
-// user. It never writes to Vexa. The file and its original tables are the ones version 1 of the app made;
+// user. It never writes to the local engine. The file and its original tables are the ones version 1 of the app made;
 // newer facts live in extra tables, so nothing old is rewritten.
 import CryptoKit
 import Foundation
@@ -7,7 +7,7 @@ import SQLite3
 
 struct SavedMeeting: Identifiable, Equatable {
     let id: Int64                // library id
-    let vexaID: Int
+    let gistID: Int
     let platform: String
     let nativeID: String
     let created: String
@@ -26,7 +26,7 @@ struct SavedMeeting: Identifiable, Equatable {
 
 struct SavedLine: Identifiable, Equatable {
     let number: Int              // 1-based position, shown as L1, L2 …
-    let key: String              // Vexa's segment id: what notes refer to
+    let key: String              // gist's segment id: what notes refer to
     let speaker: String
     let language: String
     let start: Double?
@@ -90,7 +90,7 @@ func transcriptFingerprint(_ lines: [SavedLine]) -> String {
     return SHA256.hash(data: Data(joined.utf8)).map { String(format: "%02x", $0) }.joined()
 }
 
-/// Turns Vexa's transcript into numbered lines with stable keys.
+/// Turns gist's transcript into numbered lines with stable keys.
 func libraryLines(_ segments: [Segment]) -> [SavedLine] {
     var used = Set<String>()
     var result: [SavedLine] = []
@@ -121,22 +121,26 @@ final class MeetingLibrary {
         url = folder.appendingPathComponent("library.db")
         if !manager.fileExists(atPath: url.path) {
             guard manager.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
-                throw VexaError("The meeting library could not be created.")
+                throw GistError("The meeting library could not be created.")
             }
         }
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else {
-            throw VexaError("The meeting library could not be opened.")
+            throw GistError("The meeting library could not be opened.")
         }
         sqlite3_busy_timeout(db, 3000)
         try run("PRAGMA secure_delete = ON")
         let version = try rows("PRAGMA user_version").first?.first as? Int64 ?? 0
-        if version > 1 { throw VexaError("This library was made by a newer version of the app.") }
+        if version > 1 { throw GistError("This library was made by a newer version of the app.") }
+        // Files made by version 1 named this column after the old engine; rename it in place.
+        if try rows("PRAGMA table_info(meetings)").contains(where: { ($0[1] as? String) == "vexa_id" }) {
+            try run("ALTER TABLE meetings RENAME COLUMN vexa_id TO gist_id")
+        }
         for statement in [
             """
-            CREATE TABLE IF NOT EXISTS meetings(id INTEGER PRIMARY KEY, vexa_id INTEGER NOT NULL, platform TEXT NOT NULL,
+            CREATE TABLE IF NOT EXISTS meetings(id INTEGER PRIMARY KEY, gist_id INTEGER NOT NULL, platform TEXT NOT NULL,
               native_id TEXT NOT NULL, created TEXT NOT NULL, started TEXT, saved_at TEXT NOT NULL,
-              UNIQUE(vexa_id, platform, native_id, created))
+              UNIQUE(gist_id, platform, native_id, created))
             """,
             """
             CREATE TABLE IF NOT EXISTS lines(meeting INTEGER NOT NULL, number INTEGER NOT NULL, key TEXT NOT NULL,
@@ -193,7 +197,7 @@ final class MeetingLibrary {
         return statement
     }
 
-    private func failure() -> VexaError { VexaError("Meeting library error: " + String(cString: sqlite3_errmsg(db))) }
+    private func failure() -> GistError { GistError("Meeting library error: " + String(cString: sqlite3_errmsg(db))) }
 
     @discardableResult
     private func rows(_ sql: String, _ values: [Any?] = []) throws -> [[Any?]] {
@@ -239,12 +243,12 @@ final class MeetingLibrary {
             speakers[row[0] as! Int64, default: []].append(row[1] as! String)
         }
         return try rows("""
-            SELECT m.id, m.vexa_id, m.platform, m.native_id, m.created, m.started, m.saved_at,
+            SELECT m.id, m.gist_id, m.platform, m.native_id, m.created, m.started, m.saved_at,
               (SELECT count(*) FROM lines l WHERE l.meeting = m.id), n.status, i.title, i.title_source, i.ended
             FROM meetings m LEFT JOIN notes n ON n.meeting = m.id LEFT JOIN meeting_info i ON i.meeting = m.id
             ORDER BY coalesce(m.started, m.created) DESC, m.id DESC
             """).map {
-            SavedMeeting(id: $0[0] as! Int64, vexaID: Int($0[1] as! Int64), platform: $0[2] as! String,
+            SavedMeeting(id: $0[0] as! Int64, gistID: Int($0[1] as! Int64), platform: $0[2] as! String,
                          nativeID: $0[3] as! String, created: $0[4] as! String, started: $0[5] as? String,
                          savedAt: $0[6] as! String, lineCount: Int($0[7] as! Int64), notesStatus: $0[8] as? String,
                          title: $0[9] as? String ?? "", titleSource: $0[10] as? String ?? "", ended: $0[11] as? String,
@@ -252,10 +256,10 @@ final class MeetingLibrary {
         }
     }
 
-    /// The saved entry for a Vexa meeting. Id, platform, code and creation time must all match,
-    /// so a rebuilt Vexa that reuses numbers cannot overwrite an older meeting.
+    /// The saved entry for a gist meeting. Id, platform, code and creation time must all match,
+    /// so a rebuilt gist that reuses numbers cannot overwrite an older meeting.
     func find(_ meeting: Meeting) throws -> Int64? {
-        try rows("SELECT id FROM meetings WHERE vexa_id=? AND platform=? AND native_id=? AND created=?",
+        try rows("SELECT id FROM meetings WHERE gist_id=? AND platform=? AND native_id=? AND created=?",
                  [meeting.id, meeting.platform, meeting.nativeID, meeting.createdAt ?? ""]).first?[0] as? Int64
     }
 
@@ -264,11 +268,11 @@ final class MeetingLibrary {
     @discardableResult
     func save(_ meeting: Meeting, lines: [SavedLine]) throws -> (id: Int64, changed: Bool) {
         let existing = try find(meeting)
-        if lines.isEmpty { throw VexaError("There is no transcript text to save yet.") }
+        if lines.isEmpty { throw GistError("There is no transcript text to save yet.") }
         if let existing {
             let before = try self.lines(existing)
             if lines.count < before.count {
-                throw VexaError("Fewer lines (\(lines.count)) arrived than are saved (\(before.count)). The saved copy was kept.")
+                throw GistError("Fewer lines (\(lines.count)) arrived than are saved (\(before.count)). The saved copy was kept.")
             }
             let same = transcriptFingerprint(before) == transcriptFingerprint(lines)
             let ended = try rows("SELECT ended FROM meeting_info WHERE meeting=?", [existing]).first?[0] as? String
@@ -277,7 +281,7 @@ final class MeetingLibrary {
         var id: Int64 = existing ?? 0
         try transaction {
             if existing == nil {
-                try run("INSERT INTO meetings(vexa_id, platform, native_id, created, started, saved_at) VALUES(?,?,?,?,?,?)",
+                try run("INSERT INTO meetings(gist_id, platform, native_id, created, started, saved_at) VALUES(?,?,?,?,?,?)",
                         [meeting.id, meeting.platform, meeting.nativeID, meeting.createdAt ?? "", meeting.startTime, Self.now()])
                 id = sqlite3_last_insert_rowid(db)
             } else {
@@ -315,7 +319,7 @@ final class MeetingLibrary {
         }
     }
 
-    /// Deletes a meeting from gist and remembers it, so it is not copied from Vexa again.
+    /// Deletes a meeting from gist and remembers it, so it is not copied from gist again.
     func delete(_ meeting: SavedMeeting) throws {
         try transaction {
             try run("INSERT OR REPLACE INTO deleted VALUES(?,?)", [meeting.identity, Self.now()])
@@ -390,7 +394,7 @@ final class MeetingLibrary {
     /// A consistent copy of everything, readable only by this user.
     func backUp(to destination: URL) throws {
         let manager = FileManager.default
-        if destination.standardizedFileURL == url.standardizedFileURL { throw VexaError("Choose a different place for the backup.") }
+        if destination.standardizedFileURL == url.standardizedFileURL { throw GistError("Choose a different place for the backup.") }
         let temporary = destination.deletingLastPathComponent().appendingPathComponent(".gist-backup-\(UUID().uuidString)")
         defer { try? manager.removeItem(at: temporary) }
         try run("VACUUM INTO ?", [temporary.path])

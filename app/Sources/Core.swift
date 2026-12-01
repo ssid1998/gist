@@ -1,4 +1,4 @@
-// Logic of gist: local HTTP calls to Vexa, link checks, the control script and status.
+// Logic of gist: local HTTP calls to gist, link checks, the control script and status.
 // No UI here, so it can be tested on its own.
 import Foundation
 
@@ -20,7 +20,7 @@ struct AppConfig {
     static func load() -> AppConfig {
         let user = FileManager.default.homeDirectoryForCurrentUser
         var config = AppConfig(
-            home: user.appendingPathComponent("vexa-local"),
+            home: user.appendingPathComponent("gist-local"),
             api: URL(string: "http://127.0.0.1:8056")!,
             sttSmall: URL(string: "http://127.0.0.1:8083")!,
             sttTurbo: URL(string: "http://127.0.0.1:8084")!,
@@ -29,22 +29,22 @@ struct AppConfig {
             openbot: user.appendingPathComponent("Library/Application Support/OpenBot/automation"),
             notesAgent: CloudAgent(id: "agent-e259ce58-407f-4533-bcf9-e09a3e2e31f1", name: "gist"),
             web: URL(string: "http://localhost:3001")!,
-            guide: user.appendingPathComponent("OpenBot/Shared/vexa-local/README.md"),
+            guide: user.appendingPathComponent("OpenBot/Shared/gist-local/README.md"),
             docker: "/Applications/Docker.app/Contents/Resources/bin/docker")
         #if TESTHOOKS
-        // Test builds only: point the app at a pretend Vexa. The normal app ignores these.
+        // Test builds only: point the app at a pretend gist. The normal app ignores these.
         let env = ProcessInfo.processInfo.environment
-        if let value = env["VEXA_MENU_HOME"] { config.home = URL(fileURLWithPath: value) }
-        if let value = env["VEXA_MENU_API"], let url = URL(string: value) { config.api = url }
-        if let value = env["VEXA_MENU_STT"], let url = URL(string: value) { config.sttSmall = url }
-        if let value = env["VEXA_MENU_TURBO"], let url = URL(string: value) { config.sttTurbo = url }
-        if let value = env["VEXA_MENU_VAANI"], let url = URL(string: value) { config.sttVaani = url }
-        if let value = env["VEXA_MENU_APEX"], let url = URL(string: value) { config.sttApex = url }
+        if let value = env["GIST_MENU_HOME"] { config.home = URL(fileURLWithPath: value) }
+        if let value = env["GIST_MENU_API"], let url = URL(string: value) { config.api = url }
+        if let value = env["GIST_MENU_STT"], let url = URL(string: value) { config.sttSmall = url }
+        if let value = env["GIST_MENU_TURBO"], let url = URL(string: value) { config.sttTurbo = url }
+        if let value = env["GIST_MENU_VAANI"], let url = URL(string: value) { config.sttVaani = url }
+        if let value = env["GIST_MENU_APEX"], let url = URL(string: value) { config.sttApex = url }
         // A test build never touches the real OpenBot unless it is pointed there on purpose.
-        config.openbot = URL(fileURLWithPath: env["VEXA_MENU_OPENBOT"] ?? config.home.appendingPathComponent("no-openbot").path)
-        if let value = env["VEXA_MENU_AGENT"] { config.notesAgent = CloudAgent(id: value, name: env["VEXA_MENU_AGENT_NAME"] ?? value) }
-        if let value = env["VEXA_MENU_WEB"], let url = URL(string: value) { config.web = url }
-        if let value = env["VEXA_MENU_DOCKER"] { config.docker = value }
+        config.openbot = URL(fileURLWithPath: env["GIST_MENU_OPENBOT"] ?? config.home.appendingPathComponent("no-openbot").path)
+        if let value = env["GIST_MENU_AGENT"] { config.notesAgent = CloudAgent(id: value, name: env["GIST_MENU_AGENT_NAME"] ?? value) }
+        if let value = env["GIST_MENU_WEB"], let url = URL(string: value) { config.web = url }
+        if let value = env["GIST_MENU_DOCKER"] { config.docker = value }
         #endif
         AppConfig.resolveNotesAgent(&config)
         return config
@@ -56,8 +56,8 @@ struct AppConfig {
         config.notesAgentIssue = nil
         // An absent file keeps today's behaviour; a present but empty/broken file disables
         // notes with a readable reason instead of failing later with a 404.
-        if let id = env["VEXA_NOTES_AGENT"] {
-            let name = env["VEXA_NOTES_AGENT_NAME"] ?? id
+        if let id = env["GIST_NOTES_AGENT"] {
+            let name = env["GIST_NOTES_AGENT_NAME"] ?? id
             if id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 config.notesAgent = CloudAgent(id: "", name: "")
                 config.notesAgentIssue = "Notes are off: no OpenBot notes agent is configured. Run install.sh again and give the agent id."
@@ -87,7 +87,7 @@ struct AppConfig {
     }
 }
 
-struct VexaError: LocalizedError {
+struct GistError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
     init(_ message: String) { self.message = message }
@@ -152,7 +152,7 @@ func beamDashPattern(perimeter: Double, length: Double) -> [Double] {
     return [beam, perimeter - beam]
 }
 
-/// Vexa times are UTC, with or without a zone suffix and with any number of fraction digits.
+/// gist times are UTC, with or without a zone suffix and with any number of fraction digits.
 func parseTime(_ text: String?) -> Date? {
     guard var value = text, value.count >= 19 else { return nil }
     value = value.replacingOccurrences(of: " ", with: "T")
@@ -167,7 +167,7 @@ struct Segment: Equatable {
     let absoluteStart: String?
     let speaker: String
     let text: String
-    var key = ""        // Vexa's segment id
+    var key = ""        // gist's segment id
     var language = ""
 }
 
@@ -200,28 +200,28 @@ func joinLanguage(selected: String, chosenByUser: Bool, running: Engine?) -> Str
     return value == "auto" ? nil : value
 }
 
-/// Accepts https links to the meeting services Vexa supports, nothing else.
-func checkMeetingLink(_ input: String) -> Result<String, VexaError> {
+/// Accepts https links to the meeting services gist supports, nothing else.
+func checkMeetingLink(_ input: String) -> Result<String, GistError> {
     var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-    if text.isEmpty { return .failure(VexaError("Paste a meeting link.")) }
+    if text.isEmpty { return .failure(GistError("Paste a meeting link.")) }
     if !text.contains("://") { text = "https://" + text }
     if text.rangeOfCharacter(from: .whitespacesAndNewlines) != nil {
-        return .failure(VexaError("Paste only the link, without other text."))
+        return .failure(GistError("Paste only the link, without other text."))
     }
     guard let parts = URLComponents(string: text), let host = parts.host?.lowercased(), !host.isEmpty else {
-        return .failure(VexaError("This is not a valid link."))
+        return .failure(GistError("This is not a valid link."))
     }
-    if parts.scheme?.lowercased() != "https" { return .failure(VexaError("The link must start with https://")) }
+    if parts.scheme?.lowercased() != "https" { return .failure(GistError("The link must start with https://")) }
     if parts.user != nil || parts.password != nil || parts.port != nil {
-        return .failure(VexaError("This kind of link is not accepted."))
+        return .failure(GistError("This kind of link is not accepted."))
     }
     let exact = ["meet.google.com", "teams.microsoft.com", "teams.live.com", "gov.teams.microsoft.us",
                  "dod.teams.microsoft.us", "meet.jit.si"]
     let zoom = ["zoom.us", "zoomgov.com"].contains { host == $0 || host.hasSuffix("." + $0) }
     if !(exact.contains(host) || zoom) {
-        return .failure(VexaError("Use a Meet, Teams, Zoom or Jitsi link."))
+        return .failure(GistError("Use a Meet, Teams, Zoom or Jitsi link."))
     }
-    if parts.path.count < 2 { return .failure(VexaError("The link has no meeting code.")) }
+    if parts.path.count < 2 { return .failure(GistError("The link has no meeting code.")) }
     return .success(text)
 }
 
@@ -232,7 +232,7 @@ final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
-final class VexaClient {
+final class GistClient {
     let config: AppConfig
     private let session: URLSession
 
@@ -248,7 +248,7 @@ final class VexaClient {
     /// Only ever talks to this Mac.
     func send(_ request: URLRequest) async throws -> (Int, Data) {
         guard let host = request.url?.host, host == "127.0.0.1" || host == "localhost" else {
-            throw VexaError("Refused: the app only connects to this Mac.")
+            throw GistError("Refused: the app only connects to this Mac.")
         }
         let (data, response) = try await session.data(for: request)
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, data)
@@ -265,16 +265,16 @@ final class VexaClient {
         let path = config.home.appendingPathComponent("keys/\(name).key").path
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: path),
               let mode = attributes[.posixPermissions] as? NSNumber else {
-            throw VexaError("A key file is missing. See the guide.")
+            throw GistError("A key file is missing. See the guide.")
         }
-        if mode.intValue & 0o077 != 0 { throw VexaError("A key file is readable by others; set it to mode 600.") }
+        if mode.intValue & 0o077 != 0 { throw GistError("A key file is readable by others; set it to mode 600.") }
         let value = (try String(contentsOfFile: path, encoding: .utf8)).trimmingCharacters(in: .whitespacesAndNewlines)
-        if value.isEmpty { throw VexaError("A key file is empty.") }
+        if value.isEmpty { throw GistError("A key file is empty.") }
         return value
     }
 
     private func call(_ method: String, _ pathAndQuery: String, key name: String, body: [String: Any]? = nil) async throws -> (Int, [String: Any]) {
-        guard let url = URL(string: config.api.absoluteString + pathAndQuery) else { throw VexaError("Bad request address.") }
+        guard let url = URL(string: config.api.absoluteString + pathAndQuery) else { throw GistError("Bad request address.") }
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.timeoutInterval = 60
@@ -284,17 +284,17 @@ final class VexaClient {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let code: Int, data: Data
-        do { (code, data) = try await send(request) } catch let error as VexaError { throw error } catch {
-            throw VexaError("Transcription did not answer. Is it running?")
+        do { (code, data) = try await send(request) } catch let error as GistError { throw error } catch {
+            throw GistError("Transcription did not answer. Is it running?")
         }
         let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         return (code, object)
     }
 
-    private func failure(_ code: Int, _ object: [String: Any]) -> VexaError {
+    private func failure(_ code: Int, _ object: [String: Any]) -> GistError {
         var detail = object["detail"] as? String ?? ""
         if detail.isEmpty, let value = object["detail"] { detail = String(describing: value) }
-        return VexaError("The meeting service answered \(code)" + (detail.isEmpty ? "." : ": " + String(detail.prefix(400))))
+        return GistError("The meeting service answered \(code)" + (detail.isEmpty ? "." : ": " + String(detail.prefix(400))))
     }
 
     func meetings() async throws -> [Meeting] {
@@ -324,18 +324,18 @@ final class VexaClient {
         return body
     }
 
-    /// Sends the bot. If Vexa reports that this meeting would be recorded, removes the bot again.
+    /// Sends the bot. If gist reports that this meeting would be recorded, removes the bot again.
     func sendBot(link: String, language: String?) async throws -> Meeting? {
-        let (code, object) = try await call("POST", "/bots", key: "control", body: VexaClient.joinBody(link: link, language: language))
+        let (code, object) = try await call("POST", "/bots", key: "control", body: GistClient.joinBody(link: link, language: language))
         guard code == 200 || code == 201 else {
-            if code == 409 { throw VexaError("gist is already on its way to this meeting.") }
+            if code == 409 { throw GistError("gist is already on its way to this meeting.") }
             throw failure(code, object)
         }
         let meeting = Meeting(json: object)
         let data = object["data"] as? [String: Any]
         if (data?["recording_enabled"] as? Bool) == true || (object["recording_enabled"] as? Bool) == true {
             if let meeting { try await removeBot(meeting) }
-            throw VexaError("Recording was reported as on, so gist was removed from the meeting.")
+            throw GistError("Recording was reported as on, so gist was removed from the meeting.")
         }
         return meeting
     }
@@ -346,13 +346,13 @@ final class VexaClient {
         guard !platform.isEmpty, !nativeID.isEmpty, nativeID != ".", nativeID != "..", !nativeID.contains("/"),
               let first = platform.addingPercentEncoding(withAllowedCharacters: allowed.union(CharacterSet(charactersIn: "_"))),
               let second = nativeID.addingPercentEncoding(withAllowedCharacters: allowed) else {
-            throw VexaError("This meeting id cannot be used.")
+            throw GistError("This meeting id cannot be used.")
         }
         return "/bots/\(first)/\(second)"
     }
 
     func removeBot(_ meeting: Meeting) async throws {
-        let path = try VexaClient.botPath(platform: meeting.platform, nativeID: meeting.nativeID)
+        let path = try GistClient.botPath(platform: meeting.platform, nativeID: meeting.nativeID)
         let (code, object) = try await call("DELETE", path, key: "control")
         guard (200..<300).contains(code) || code == 404 else { throw failure(code, object) }
     }
@@ -372,7 +372,7 @@ struct ScriptResult {
     var problem: String {
         let lines = output.split(separator: "\n").map(String.init).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         let errors = lines.filter { $0.contains("ERROR") || $0.contains("turbo:") || $0.contains("vaani:") || $0.contains("✗") }
-        return (errors.isEmpty ? Array(lines.suffix(4)) : errors).joined(separator: "\n").replacingOccurrences(of: "Vexa", with: "gist")
+        return (errors.isEmpty ? Array(lines.suffix(4)) : errors).joined(separator: "\n").replacingOccurrences(of: "gist", with: "gist")
     }
     var usedFallback: Bool { output.contains("using the Whisper small fallback") }
 }
@@ -421,7 +421,7 @@ func runProgram(_ path: String, _ arguments: [String], timeout: TimeInterval,
 
 extension AppConfig {
     func script(_ arguments: [String], onLine: ((String) -> Void)? = nil) async -> ScriptResult {
-        await runProgram("/bin/bash", [home.appendingPathComponent("vexa.sh").path] + arguments, timeout: 900, onLine: onLine)
+        await runProgram("/bin/bash", [home.appendingPathComponent("gist.sh").path] + arguments, timeout: 900, onLine: onLine)
     }
     var preferredEngine: String {
         let value = (try? String(contentsOf: home.appendingPathComponent("engine"), encoding: .utf8)) ?? ""
@@ -479,15 +479,15 @@ struct Snapshot: Equatable {
     }
 }
 
-extension VexaClient {
+extension GistClient {
     func snapshot() async -> Snapshot {
         var result = Snapshot()
         result.preferred = config.preferredEngine
         let health = await status(of: config.api.appendingPathComponent("health"))
         if health.code != 200 {
-            let list = await runProgram(config.docker, ["ps", "--filter", "name=vexa-lite", "--format", "{{.Names}}"], timeout: 8)
+            let list = await runProgram(config.docker, ["ps", "--filter", "name=gist-lite", "--format", "{{.Names}}"], timeout: 8)
             if !list.succeeded { result.state = .dockerOff }
-            else if list.output.split(separator: "\n").contains("vexa-lite") { result.state = .notReady }
+            else if list.output.split(separator: "\n").contains("gist-lite") { result.state = .notReady }
             else { result.state = .stopped }
             return result
         }

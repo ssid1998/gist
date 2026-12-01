@@ -1,6 +1,6 @@
-"""A pretend Vexa on one loopback port, for testing the menu app without any meeting.
+"""A pretend gist on one loopback port, for testing the menu app without any meeting.
 
-Usage: mock_vexa.py <port> <log file> <pretend-home>
+Usage: mock_gist.py <port> <log file> <pretend-home>
 Records every request (method, path, key name, body) as JSON lines. Never contacts anything.
 """
 import json

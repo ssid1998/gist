@@ -1,4 +1,4 @@
-// What the main window shows and does: meetings are copied from Vexa as they happen, notes arrive by
+// What the main window shows and does: meetings are copied from gist as they happen, notes arrive by
 // themselves, and edits are saved at once. No views here, so it can be tested on its own.
 import Combine
 import Foundation
@@ -33,7 +33,7 @@ struct MeetingEntry: Identifiable, Equatable {
 }
 
 enum GistText {
-    static func isPlaceholder(_ speaker: String) -> Bool { speaker == "Unknown speaker" || speaker == "gist notetaker" || speaker == VexaClient.botName }
+    static func isPlaceholder(_ speaker: String) -> Bool { speaker == "Unknown speaker" || speaker == "gist notetaker" || speaker == GistClient.botName }
     private static func format(_ date: Date, _ pattern: String, _ timeZone: TimeZone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_GB")
@@ -98,7 +98,7 @@ final class GistStore: ObservableObject {
     @Published var words: [DictionaryEntry] = []
 
     let config: AppConfig
-    let client: VexaClient
+    let client: GistClient
     private(set) var library: MeetingLibrary?
     private(set) var agent: NotesAgent?
     private let now: () -> Date
@@ -107,9 +107,9 @@ final class GistStore: ObservableObject {
     private var syncing = false
     private var pendingFocus: String?
 
-    init(config: AppConfig, client: VexaClient? = nil, channel: AgentChannel? = nil, now: @escaping () -> Date = { Date() }) {
+    init(config: AppConfig, client: GistClient? = nil, channel: AgentChannel? = nil, now: @escaping () -> Date = { Date() }) {
         self.config = config
-        self.client = client ?? VexaClient(config: config)
+        self.client = client ?? GistClient(config: config)
         self.now = now
         do {
             let library = try MeetingLibrary(folder: config.home.appendingPathComponent("library"))
@@ -138,8 +138,8 @@ final class GistStore: ObservableObject {
 
     // MARK: keeping meetings
 
-    /// Copies new and changing transcripts from Vexa, then lets the notes agent do its part.
-    /// `up` is nil while it is unknown whether Vexa runs.
+    /// Copies new and changing transcripts from gist, then lets the notes agent do its part.
+    /// `up` is nil while it is unknown whether gist runs.
     func sync(up: Bool?) async {
         if syncing { return }
         syncing = true
@@ -305,7 +305,7 @@ final class GistStore: ObservableObject {
         Task { await agent?.tick(); reload() }
     }
 
-    /// Removes a meeting from gist. Vexa's own database keeps its copy; gist will not copy it again.
+    /// Removes a meeting from gist. gist's own database keeps its copy; gist will not copy it again.
     func delete(_ id: String) {
         guard let library, let target = rows.first(where: { $0.id == id }), !target.isActive else { return }
         do {

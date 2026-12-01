@@ -8,7 +8,7 @@ async function disableTeamsCamera(page) {
   return 'unknown'; // never claim camera is off when controls are absent
 }
 // Do not terminate a meeting based on silence, a roster, or a transient signal.
-// This candidate only changes display trust, not Vexa's lifecycle.
+// This candidate only changes display trust, not the bot's lifecycle.
 function trust({admitted, iceState, collision, now, failedSince, threshold = 10000}) {
   if (!admitted) return {state:'idle', failedSince:null};
   if (collision || iceState === 'failed' || iceState === 'closed') {

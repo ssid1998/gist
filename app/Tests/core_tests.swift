@@ -1,4 +1,4 @@
-// Logic tests against the pretend Vexa. Run with Tests/run.sh.
+// Logic tests against the pretend gist. Run with Tests/run.sh.
 import Foundation
 
 var failures = 0
@@ -27,7 +27,7 @@ struct Tests {
                                openbot: home.appendingPathComponent("no-openbot"),
                                notesAgent: CloudAgent(id: "agent-pretend-notes", name: "pretend-notes"), web: URL(string: "http://127.0.0.1:1")!,
                                guide: home, docker: home.appendingPathComponent("docker").path)
-        let client = VexaClient(config: config)
+        let client = GistClient(config: config)
 
         print("notes agent setting")
         var notes = config
@@ -46,7 +46,7 @@ struct Tests {
         AppConfig.resolveNotesAgent(&notes, environment: [:])
         check("an unreadable file disables notes with a reason", notes.notesAgent.id.isEmpty && notes.notesAgentIssue != nil)
         try? FileManager.default.removeItem(at: notesFile)
-        AppConfig.resolveNotesAgent(&notes, environment: ["VEXA_NOTES_AGENT": "agent-env"])
+        AppConfig.resolveNotesAgent(&notes, environment: ["GIST_NOTES_AGENT": "agent-env"])
         check("the environment override wins", notes.notesAgent.id == "agent-env")
 
         print("meeting links")
@@ -88,7 +88,7 @@ struct Tests {
               && joinLanguage(selected: "hi", chosenByUser: true, running: .vaani) == "hi" && joinLanguage(selected: "en", chosenByUser: true, running: .turbo) == "en")
 
         print("requests")
-        let body = VexaClient.joinBody(link: "https://meet.google.com/a", language: nil)
+        let body = GistClient.joinBody(link: "https://meet.google.com/a", language: nil)
         check("join asks for no recording", body["recording_enabled"] as? Bool == false && body["transcribe_enabled"] as? Bool == true && body["language"] == nil)
         check("the bot is called gist", body["bot_name"] as? String == "gist")
         do {
@@ -108,7 +108,7 @@ struct Tests {
         } catch { check("request flow: \(error.localizedDescription)", false) }
 
         do { _ = try await client.sendBot(link: "https://meet.google.com/refuse-me", language: nil); check("refusal is reported", false) }
-        catch { check("refusal is reported with Vexa's reason", error.localizedDescription.contains("pretend refusal")) }
+        catch { check("refusal is reported with gist's reason", error.localizedDescription.contains("pretend refusal")) }
 
         do { _ = try await client.sendBot(link: "https://meet.google.com/recorded-one", language: nil); check("recording safeguard", false) }
         catch {
@@ -116,8 +116,8 @@ struct Tests {
                   && requests(log).last?["method"] as? String == "DELETE" && requests(log).last?["path"] as? String == "/bots/google_meet/recorded-one")
         }
 
-        check("bot path escapes odd ids", (try? VexaClient.botPath(platform: "teams", nativeID: "19:meeting x?#@thread.v2")) == "/bots/teams/19%3Ameeting%20x%3F%23%40thread.v2")
-        check("bot path refuses slashes", (try? VexaClient.botPath(platform: "teams", nativeID: "../x")) == nil)
+        check("bot path escapes odd ids", (try? GistClient.botPath(platform: "teams", nativeID: "19:meeting x?#@thread.v2")) == "/bots/teams/19%3Ameeting%20x%3F%23%40thread.v2")
+        check("bot path refuses slashes", (try? GistClient.botPath(platform: "teams", nativeID: "../x")) == nil)
         do { _ = try await client.send(URLRequest(url: URL(string: "https://example.com")!)); check("only this Mac", false) }
         catch { check("refuses any other host", true) }
         let redirected = await client.status(of: URL(string: base + "/redirect")!)
@@ -161,7 +161,7 @@ struct Tests {
         let off = await client.snapshot()
         check("status: Docker off", off.state == .dockerOff)
         try? FileManager.default.removeItem(at: home.appendingPathComponent("docker-off"))
-        try? "vexa-lite".write(to: home.appendingPathComponent("containers"), atomically: true, encoding: .utf8)
+        try? "gist-lite".write(to: home.appendingPathComponent("containers"), atomically: true, encoding: .utf8)
         let notReady = await client.snapshot()
         check("status: containers up but not answering", notReady.state == .notReady)
 

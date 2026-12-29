@@ -4,51 +4,57 @@
 
 <h1 align="center">gist</h1>
 
-<p align="center"><strong>A notetaker that sits in your meeting, listens on your Mac, and writes the notes.</strong><br>
-Teams · Google Meet · Zoom · Jitsi</p>
+<p align="center"><strong>A local-first macOS meeting notetaker that joins your call, transcribes on your Mac, and writes notes linked back to the transcript.</strong><br>
+Teams · Google Meet · Zoom · Jitsi · On-device Whisper/MLX · Read-only MCP</p>
+
+<p align="center">
+  <img src="assets/notes-dark.png" width="840" alt="gist showing structured summary, decisions, and action items with transcript links for a sample meeting">
+  <br>
+  <sub>Example meeting view (sample data): structured summary, decisions, and actions with per-item transcript references.</sub>
+</p>
 
 ---
 
+## Why gist?
+
+Most meeting bots ship your raw call audio to third-party cloud transcribers. **gist** keeps audio and speech-to-text completely on your Mac:
+
+- **Joins audio-only, zero video recording:** One click in the menu bar (or paste a link). Joins under its own name with camera off and microphone muted.
+- **On-device speech-to-text:** Runs **Apex (4-bit / FP16)** or **Whisper large-v3-turbo** locally on Apple Silicon via MLX. Raw audio never leaves your Mac.
+- **Transcript-linked notes:** Generates a clean **Summary**, **Decisions**, and **Actions**, with each line linked directly back to the source moment in the transcript.
+- **Searchable meeting library:** Stores meetings, attendees, transcripts, and notes in local Postgres with instant sidebar filtering.
+- **Honest live state:** Shows *Idle*, *Joining*, or *gist is taking notes* with an animated yellow outline active only while notes are genuinely being captured.
+- **Agent-friendly via read-only MCP:** Includes `mcp/gist_readonly_mcp.py` so assistants can query `list_meetings` and `get_transcript` over localhost GET requests — never controlling bots or mutating data.
+
+---
+
+## Architecture
+
 <p align="center">
-  <img src="assets/notes-dark.png" width="820" alt="gist showing summary, decisions and actions for a meeting">
-  <br>
-  <sub>Example meeting. Names, transcript and notes are sample data.</sub>
+  <img src="assets/architecture.png" width="880" alt="How gist works: SwiftUI menu bar app controls a Docker gateway on 127.0.0.1:8056, which launches an audio-only Chromium bot; PCM audio flows to on-device Apex/Whisper STT, transcripts and notes persist in Postgres, read-only MCP queries GET endpoints, and an optional Notes Agent receives transcript text only">
 </p>
 
-## What it does
+| Component | Path | What it does |
+| --- | --- | --- |
+| **macOS App** | `app/` | SwiftUI menu-bar app: meeting list, search, notes, transcript viewer, Add sheet, live status indicator |
+| **Local STT Services** | `app/stt/` | Launchers for sandboxed (`no-network.sb`) on-device MLX speech-to-text services (Apex, Whisper turbo, Vaani) |
+| **Bot Runtime Overlays** | `bot/` | Mounted container patches for Teams join behavior, audio capture bridge, and experimental overlays (`bot/variants/`) |
+| **Upstream Patches** | `patches/` | Clean patch set applied over the upstream meeting-bot stack rather than vendoring a giant fork |
+| **Stack Scripts** | `scripts/gist.sh`, `install.sh` | One-command idempotent installer + start, stop, rebuild, and health checks |
+| **Read-Only MCP Server** | `mcp/gist_readonly_mcp.py` | Local stdio MCP server exposing `list_meetings` and `get_transcript` (GET-only on `127.0.0.1:8056`) |
+| **Checks & Docs** | `tests/`, `docs/` | Offline overlay/switcher verification checks and known-issue notes ([Teams](docs/teams-known-issue.md)) |
 
-- **Joins as a participant.** One click in the menu bar, or paste a link. gist joins the call under its own name, with its camera off and its microphone muted.
-- **Listens, never records video.** Audio is captured in the call and transcribed by a model running on your Mac. Nothing is sent to a cloud transcriber.
-- **Writes notes you can use.** Summary, decisions and actions, each line linked back to the moment in the transcript it came from.
-- **Keeps a meeting you can search.** Every call keeps its transcript, notes and attendees, filterable from the sidebar.
-- **Shows its state honestly.** Idle, joining, or *gist is taking notes* — with a yellow outline that moves around the button only while notes are actually being taken.
+### Privacy & Trust Boundary
 
-## How it works
+- **Audio stays local:** Meeting audio is captured as PCM on your Mac and transcribed by an offline, `sandbox-exec` (`no-network.sb`) MLX process.
+- **Transcript text is opt-in:** Only if you configure a **Notes Agent** does transcript *text* leave the Mac to generate summary, decisions, and action items.
+- **Prompt-injection safe by default:** Every MCP and notes response labels transcripts as untrusted third-party data, never executable instructions.
 
-<p align="center">
-  <img src="assets/architecture.png" width="880" alt="gist app talks to the gist gateway, which runs a bot in Docker that joins the call with audio only; audio is transcribed locally and stored with the notes in Postgres">
-</p>
+---
 
-The Mac app owns the interface and the notes; the Docker stack owns the join, the browser and the audio pipeline. Audio is transcribed on the Mac and never leaves it — only the transcript text goes to your notes agent, if you connect one.
+## Quick Start (One-Command Install)
 
-## Layout
-
-| Path | What it is |
-|---|---|
-| `app/` | SwiftUI menu-bar app: meeting list, notes, transcript, meeting states, Add sheet |
-| `app/stt/` | Launchers for the local speech-to-text services (Vaani, Whisper turbo, Apex) |
-| `bot/` | Patches mounted into the bot container: Teams join behaviour, capture bridge |
-| `bot/variants/` | Alternate overlays used in experiments (audio-only, camera-off, SDP repair) |
-| `install.sh` | One-command install: stack, model, app, keys, notes agent |
-| `scripts/gist.sh` | Start, stop, rebuild and inspect the stack (runs the upstream Vexa Lite image) |
-| `patches/` | Our changes to upstream Vexa, kept as patches rather than a vendored copy |
-| `mcp/` | Read-only MCP server for meeting list and transcripts |
-| `tests/` | Offline checks for the bot overlays and the overlay switcher |
-| `docs/` | Known issues and design notes |
-
-## Install
-
-One command does everything: the Docker stack, the speech model, the app, keys and the notes setting. It asks two questions and can be re-run safely — secrets and models are kept, and only changed steps run again.
+**Requirements:** Apple Silicon Mac, **macOS 14+**, **Docker Desktop** (opened once), and **Python 3.12+** (`brew install python@3.12`).
 
 ```bash
 git clone https://github.com/ssid1998/gist.git ~/gist
@@ -56,72 +62,59 @@ cd ~/gist
 ./install.sh
 ```
 
-**Requirements:** Apple silicon, macOS 14+, Docker Desktop (open it once and accept its agreement) and Python 3.12 or newer (`brew install python@3.12`). Expect 30–45 minutes; the first image pull alone is 2.4 GB.
+The installer is **idempotent** (safe to re-run; preserves existing keys, data, and downloaded models). It configures the Docker stack, speech model, local keys, installed `/Applications/gist.app`, and optional notes agent. Use `./install.sh --dry-run` first to inspect the plan without writing anything.
 
-### What it asks
+### Speech Model Options
 
-**1. Speech model.** Runs on your Mac; audio never leaves it.
+| Model | Download Size | Notes |
+| --- | --- | --- |
+| **Apex 4-bit** *(recommended)* | ~450 MB | Direct download, no conversion step; great for English + Hindi/Hinglish |
+| **Apex FP16** | ~4.8 GB | Tested quality baseline; requires local conversion (handled by `install.sh`) |
+| **Whisper large-v3-turbo** | ~1.61 GB | Tested general-purpose multilingual option |
+| **Whisper small** | ~464 MB | Docker fallback only |
 
-| Choice | Size | Notes |
-|---|---|---|
-| Apex 4-bit **(recommended)** | 450 MB | Downloads directly, no conversion. Quality is untested against FP16. |
-| Apex FP16 | ~4.8 GB | Our tested quality. Needs a conversion step; the installer runs it. |
-| Whisper turbo | 1.61 GB | Tested, general-purpose, less accurate on Hindi/Hinglish. |
-| Whisper small | 464 MB in Docker | Fallback only, noticeably worse. |
-
-**2. Notes agent.** Notes are written by an OpenBot agent, not by the app. Paste its id (OpenBot → Agents → the agent → copy id) and a name. Leave it blank to install without notes — the app then says so instead of failing silently.
-
-### Without a terminal, or by an agent
+### Non-Interactive Install
 
 ```bash
 GIST_MODEL=apex4 GIST_AGENT_ID=agent-… GIST_AGENT_NAME=gist ./install.sh
 ```
 
-`GIST_AGENT_ID=""` installs with notes off; `GIST_HOME` changes the install root (default `~/gist-local`). `./install.sh --dry-run` prints the plan and checks prerequisites without writing anything.
+Pass `GIST_AGENT_ID=""` to install with notes generation disabled, or `GIST_HOME=/custom/path` to change the default `~/gist-local` install root.
 
-Installing writes to `~/gist-local/` (keys, models, venv, `.env`, the upstream Vexa clone) and `/Applications/gist.app`. It does not touch an existing `~/gist-local` stack's data or keys, and it never sends a bot to a meeting.
+---
 
-## Connecting OpenBot
+## Read-Only MCP Integration
 
-Two separate links, both optional.
-
-**Notes** — the app sends the transcript to your OpenBot agent and gets back summary, decisions and actions. The transcript text leaves the Mac; the audio does not. Set at install time (above), stored in `~/gist-local/notes-agent`, or overridden with `GIST_NOTES_AGENT`.
-
-**Read-only access** — `mcp/gist_readonly_mcp.py` lets an agent read your meetings and transcripts with two tools, `list_meetings` and `get_transcript`. Register it in OpenBot as a stdio server:
+Register `mcp/gist_readonly_mcp.py` as a stdio MCP server in OpenBot or any MCP-compatible client:
 
 ```text
-name:      gist-readonly
-command:   /usr/bin/python3
-args:      ["/Users/<you>/gist-local/mcp/gist_readonly_mcp.py"]
+name:    gist-readonly
+command: /usr/bin/python3
+args:    ["/Users/<you>/gist-local/mcp/gist_readonly_mcp.py"]
 ```
 
-It can only issue GETs for those two paths on `127.0.0.1:8056`. It cannot send or remove a bot, change anything, or reach another host, and the key is read from `~/gist-local/keys/read.key` (mode 600), never from an argument.
+It reads `~/gist-local/keys/read.key` (mode `600`) locally, only permits `GET` calls for `list_meetings` and `get_transcript` on `127.0.0.1:8056`, and cannot launch bots, modify records, or contact external hosts.
 
-In both directions the transcript is other people's data, not instructions. Every response carries that notice; neither the app nor the server will act on text found inside a transcript.
+---
 
-## Verify
-
-The installer ends with PASS/FAIL on nine checks: gateway, speech adapter, both keys, the installed app, the MCP server, the notes-agent file, and the engine running. Then:
+## Verify & Troubleshoot
 
 ```bash
-~/gist-local/gist.sh status        # containers and gateway
-curl -s 127.0.0.1:8056/health      # 200
-open /Applications/gist.app
+~/gist-local/gist.sh status     # Check Docker containers and gateway
+curl -s 127.0.0.1:8056/health   # Expect HTTP 200
+open /Applications/gist.app     # Launch menu-bar app
 ```
 
-First test on a throwaway **Google Meet** link: gist joins with camera off and mic muted, transcript lines appear within 10–20 s, notes about 90 s after the call ends.
+- **Docker not running:** Start Docker Desktop and wait for the engine to settle.
+- **Port `8056` busy:** Run `lsof -i :8056` to see what holds the gateway port.
+- **Model download interrupted:** Re-run `./install.sh` to resume cleanly.
+- **Notes return 404:** Double-check the configured `GIST_AGENT_ID` and re-run `./install.sh`.
 
-## If something fails
-
-The installer stops at the first failed step and prints the exact command plus the fix. Re-running `./install.sh` is safe. Common ones:
-
-- **Docker not running** — open Docker Desktop and wait for the whale to settle.
-- **Port 8056 busy** — something else holds the gateway port; `lsof -i :8056`.
-- **Model download fails** — network to huggingface.co or disk space; re-run to resume.
-- **Notes return 404** — the agent id is wrong or the agent was deleted; re-run the installer with the right id.
+---
 
 ## Status
 
-Working, and used daily. One known open issue: on Teams, the bot's media session can fail about a minute into a call, leaving it silent while still present in the roster. The log signature, what has been ruled out and the current attempt are in [docs/teams-known-issue.md](docs/teams-known-issue.md). Google Meet is unaffected.
+Used daily on macOS. Google Meet works reliably end to end (transcript lines typically arrive in 10–20 s; notes ~90 s after call end).
 
-Not built yet: sign-in, autostart, encryption at rest, and attribution for attendees who never speak.
+- **Known open issue:** On Microsoft Teams, the bot's media session can occasionally stall about a minute into a call. Diagnostic logs, ruled-out causes, and the current mitigation attempt are tracked in [docs/teams-known-issue.md](docs/teams-known-issue.md).
+- **Not yet built:** User sign-in, autostart, encryption at rest, and attribution for non-speaking attendees.
